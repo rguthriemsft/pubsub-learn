@@ -249,12 +249,92 @@ Error details MUST NOT be exposed to the caller (system.md §7.2).
 The error MUST be logged via `ILogger` with sufficient context for
 diagnosis (constitution §6.4.4).
 
-### 5.4. Content Negotiation
+### 5.4. Unsupported Media Type Response (415)
+
+Returned when the request `Content-Type` header is present and is
+not `application/json`.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+  "title": "Unsupported Media Type",
+  "status": 415
+}
+```
+
+| Field    | Type   | Description                                     |
+| -------- | ------ | ----------------------------------------------- |
+| `type`   | string | RFC 9110 reference for 415 status               |
+| `title`  | string | Human-readable error summary                    |
+| `status` | int    | HTTP status code (415)                          |
+
+### 5.5. Method Not Allowed Response (405)
+
+Returned when a request uses an HTTP method other than `POST`
+(e.g., `GET`, `PUT`, `DELETE`, `PATCH`) on any operation endpoint.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.6",
+  "title": "Method Not Allowed",
+  "status": 405
+}
+```
+
+The response MUST include an `Allow: POST` header.
+
+| Field    | Type   | Description                                     |
+| -------- | ------ | ----------------------------------------------- |
+| `type`   | string | RFC 9110 reference for 405 status               |
+| `title`  | string | Human-readable error summary                    |
+| `status` | int    | HTTP status code (405)                          |
+
+### 5.6. Malformed Request Body (400)
+
+Returned when the request body is syntactically invalid JSON
+(e.g., trailing commas, unquoted keys, truncated payload).
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Malformed Request Body",
+  "status": 400,
+  "errors": {
+    "$": ["The JSON request body could not be parsed."]
+  }
+}
+```
+
+This is distinct from §5.2 (field-level validation). Deserialization
+failures MUST be caught before field validation and returned using
+the same Problem Details format.
+
+### 5.7. Empty Request Body (400)
+
+Returned when the request body is absent (zero-length body or
+missing `Content-Length` header) on any operation endpoint.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Request Body Required",
+  "status": 400,
+  "errors": {
+    "$": ["A non-empty JSON request body is required."]
+  }
+}
+```
+
+Empty bodies MUST NOT reach the field validation step.
+
+### 5.8. Content Negotiation
 
 - All endpoints MUST accept `application/json` request bodies.
 - All endpoints MUST return `application/json` responses.
 - Requests with unsupported `Content-Type` MUST return
-  415 Unsupported Media Type.
+  415 Unsupported Media Type (§5.4).
+- Requests with unsupported HTTP methods MUST return
+  405 Method Not Allowed (§5.5).
 
 ## 6. Handler Workflow
 
@@ -263,6 +343,10 @@ matches system.md §3 steps 2–6 and §6.1.
 
 ```
 1. Receive HTTP request.
+1a. Reject unsupported HTTP methods → 405 Method Not Allowed (§5.5).
+1b. Reject unsupported Content-Type → 415 Unsupported Media Type (§5.4).
+1c. Reject empty request body → 400 Bad Request (§5.7).
+1d. Reject malformed JSON → 400 Bad Request (§5.6).
 2. Validate request body against the operation contract (§4.x).
    → On failure: return 400 Bad Request (§5.2).
 3. Call Jobs Service to create job:
