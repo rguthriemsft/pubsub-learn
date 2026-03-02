@@ -81,9 +81,9 @@ more than once MUST produce the same observable outcome.
 out-of-band lookups to interpret an event's core meaning.
 
 3.7. Events MUST include the following metadata fields: `id`
-(globally unique), `eventType`, `eventTime` (ISO 8601),
-`dataVersion`, and `source`. The `id` field corresponds to the
-Event Grid standard schema's top-level `id` property.
+(globally unique), `eventType`, `subject`, `eventTime` (ISO 8601),
+and `dataVersion`. The `id` field corresponds to the Event Grid
+standard schema's top-level `id` property.
 
 ## 4. Agent Governance
 
@@ -246,6 +246,7 @@ pubsub-learn/
 │   ├── infrastructure.md           # Infrastructure specification
 │   ├── events/                     # Event specifications
 │   │   ├── job-created.md
+│   │   ├── job-started.md
 │   │   ├── job-completed.md
 │   │   └── job-failed.md
 │   ├── api/                        # API feature specifications

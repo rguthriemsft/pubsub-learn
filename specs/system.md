@@ -116,7 +116,7 @@ consumers (Worker Functions).
 
 4.3. **Idempotent Processing**: Worker Functions MUST produce the same
 observable outcome when processing the same event more than once.
-Duplicate detection MUST use the `eventId` as the idempotency key.
+Duplicate detection MUST use the `id` as the idempotency key.
 
 4.4. **Async-First**: All I/O-bound operations MUST use async/await.
 Synchronous blocking calls are prohibited in production code.
@@ -195,7 +195,7 @@ Operation handlers MUST NOT execute the file operation directly.
   `Completed`, publish `JobCompleted` event.
 - On failure: record error in SQL, update Redis state to `Failed`,
   publish `JobFailed` event.
-- MUST be idempotent using `eventId` for duplicate detection.
+- MUST be idempotent using `id` for duplicate detection.
 - Durable Functions MAY be used for multi-step operations that
   benefit from orchestration (e.g., move folder with many files).
 
@@ -279,8 +279,8 @@ are defined in individual event specifications under `specs/events/`.
 | `JobFailed`    | Worker Function | Status API, Portal SPA, audit/logging | File operation failed         |
 
 Events MUST conform to the Event Grid event schema with required
-metadata fields: `id`, `eventType`, `eventTime`, `dataVersion`,
-and `source` (see Constitution Section 3.7).
+metadata fields: `id`, `eventType`, `subject`, `eventTime`, and
+`dataVersion` (see Constitution Section 3.7).
 
 ## 9. API Surface Summary
 

@@ -119,6 +119,7 @@ pubsub-learn/
 │   ├── infrastructure.md     # Infrastructure specification
 │   ├── events/               # Event specifications
 │   │   ├── job-created.md
+│   │   ├── job-started.md
 │   │   ├── job-completed.md
 │   │   └── job-failed.md
 │   ├── api/                  # API feature specifications
@@ -360,6 +361,7 @@ must contain:
 
 ```
 specs/events/job-created.md
+specs/events/job-started.md
 specs/events/job-completed.md
 specs/events/job-failed.md
 ```
@@ -369,16 +371,17 @@ specs/events/job-failed.md
 | Event | Producer | Consumer(s) | Trigger |
 | ----- | -------- | ----------- | ------- |
 | `JobCreated` | Operation API handlers | Worker Functions | Job created in Redis with state `Submitted` |
-| `JobCompleted` | Worker Functions | (future use) | File operation succeeded, result persisted to SQL |
-| `JobFailed` | Worker Functions | (future use) | File operation encountered unrecoverable error |
+| `JobStarted` | Worker Functions | Status API, Portal SPA, audit/logging | Worker began executing job |
+| `JobCompleted` | Worker Functions | Status API, Portal SPA, audit/logging | File operation succeeded, result persisted to SQL |
+| `JobFailed` | Worker Functions | Status API, Portal SPA, audit/logging | File operation encountered unrecoverable error |
 
 Each event uses the Azure Event Grid event schema with required metadata
-fields: `eventId`, `eventType`, `eventTime`, `dataVersion`, and `source`
+fields: `id`, `eventType`, `subject`, `eventTime`, and `dataVersion`
 (constitution Section 3.7).
 
 ### Deliverable
 
-Three event specifications that serve as the integration contracts between
+Four event specifications that serve as the integration contracts between
 the API and worker layers.
 
 ### What You Should Learn
@@ -388,8 +391,9 @@ can be deployed without the worker layer and vice versa, because their
 only coupling point is the agreed-upon event schema. The `dataVersion`
 field is what allows schemas to evolve without breaking consumers. The
 CloudEvents specification is the industry standard for event metadata;
-your Event Grid schema follows similar patterns with `eventId`,
-`eventType`, `eventTime`, and `source`.
+your Event Grid schema follows similar patterns with `id`,
+`eventType` (CloudEvents: `type`), `eventTime` (CloudEvents: `time`),
+`subject`, and `dataVersion` (CloudEvents: `dataschema`).
 
 **Resource**: [CloudEvents Specification](https://cloudevents.io/) —
 the industry standard for describing event data in a common way
