@@ -1,0 +1,334 @@
+# System Specification: Portal Job Processing System
+
+**Status**: Approved
+**Created**: 2026-02-28
+**Last Updated**: 2026-02-28
+**Governs**: All feature, event, and infrastructure specifications
+
+---
+
+## 1. Purpose
+
+The Portal Job Processing System is a file management portal that
+exposes operation-specific API endpoints for long-running file
+operations (move, create, upload, delete). Each operation is
+processed asynchronously through an event-driven pipeline backed by
+Azure Functions. Job state is tracked in Redis and the portal polls
+for status updates.
+
+The system serves as a reference implementation for spec-driven,
+event-first development using AI-assisted engineering workflows.
+
+## 2. Actors
+
+| Actor              | Description                                          |
+| ------------------ | ---------------------------------------------------- |
+| Portal User        | Initiates file operations via the React SPA and      |
+|                    | monitors job progress.                                |
+| Operation APIs     | HTTP endpoints — one per file operation — that        |
+|                    | validate requests, create jobs, and publish events.   |
+| Jobs Service       | Internal service used by Operation APIs to create     |
+|                    | and manage job records in Redis.                      |
+| Event Grid         | Message broker that routes operation events from      |
+|                    | API handlers to worker functions.                     |
+| Worker Functions   | Event-triggered Azure Functions (or Durable           |
+|                    | Functions) that execute the actual file operation      |
+|                    | and update job status on completion.                  |
+| Status API         | HTTP endpoint that exposes current job status from    |
+|                    | Redis.                                                |
+| Redis Cache        | In-memory store for job state, optimized for fast     |
+|                    | reads by the portal. Jobs live here from creation     |
+|                    | until expiry.                                         |
+| SQL Database       | Durable store for completed job records, audit trail, |
+|                    | and historical queries.                               |
+
+## 3. High-Level Workflow
+
+```
+1. Portal User initiates a file operation via the React SPA
+   (e.g., move folder, upload file, delete file).
+2. SPA calls the corresponding Operation API endpoint
+   (e.g., POST /api/files/move).
+3. Operation API handler validates the request.
+4. Handler calls the Jobs Service to create a new job.
+   Jobs Service assigns a job ID (GUID) and writes initial
+   state (Submitted) to Redis.
+5. Handler publishes a JobCreated event to Event Grid
+   containing the job ID, operation type, and parameters.
+6. Handler returns 202 Accepted with the job ID.
+7. Event Grid delivers the JobCreated event to the
+   appropriate Worker Function.
+8. Worker Function updates job state to Processing in Redis.
+9. Worker Function publishes a JobStarted event.
+10. Worker Function executes the file operation.
+11. On success:
+    a. Worker persists the result to SQL.
+    b. Worker updates job state to Completed in Redis.
+    c. Worker publishes a JobCompleted event.
+12. On failure:
+    a. Worker records the error in SQL.
+    b. Worker updates job state to Failed in Redis.
+    c. Worker publishes a JobFailed event.
+13. Portal User polls the Status API for job progress.
+14. Status API reads current state from Redis and returns it.
+```
+
+### State Machine
+
+A job progresses through exactly these states:
+
+```
+Submitted → Processing → Completed
+                       → Failed
+```
+
+- `Submitted`: Job created by the Jobs Service; event published.
+- `Processing`: Worker has received the event and begun execution.
+- `Completed`: Worker finished successfully; result persisted.
+- `Failed`: Worker encountered an unrecoverable error.
+
+No other states are permitted without a specification amendment.
+
+### Supported Operations
+
+The following file operations are defined. Each has a dedicated API
+endpoint and operation-specific parameters.
+
+| Operation      | Description                                  |
+| -------------- | -------------------------------------------- |
+| `move-folder`  | Move a folder to a new location.             |
+| `move-file`    | Move a file to a new location.               |
+| `create-file`  | Create a new file with specified content.    |
+| `upload-file`  | Upload a file to a target location.          |
+| `delete-file`  | Delete a file at a specified path.           |
+
+Additional operations MAY be added via specification amendment.
+
+## 4. Architectural Constraints
+
+4.1. **Event-First**: All communication between the API layer and the
+processing layer MUST occur through Event Grid events. Direct
+invocation between these layers is prohibited.
+
+4.2. **Producer Independence**: Event producers (Operation API
+handlers) MUST NOT have knowledge of or dependencies on event
+consumers (Worker Functions).
+
+4.3. **Idempotent Processing**: Worker Functions MUST produce the same
+observable outcome when processing the same event more than once.
+Duplicate detection MUST use the `eventId` as the idempotency key.
+
+4.4. **Async-First**: All I/O-bound operations MUST use async/await.
+Synchronous blocking calls are prohibited in production code.
+
+4.5. **Stateless Functions**: Azure Functions MUST NOT rely on
+in-process state between invocations. All state MUST be externalized
+to Redis (transient) or SQL (durable).
+
+4.6. **Loose Coupling**: Each deployable unit (API Functions, Worker
+Functions, Portal SPA) MUST be independently deployable without
+requiring simultaneous deployment of other units.
+
+4.7. **Contract-First**: API endpoints and event schemas are defined in
+specifications before implementation. Code MUST conform to these
+contracts.
+
+## 5. Technology Stack
+
+| Layer            | Technology                          | Justification                     |
+| ---------------- | ----------------------------------- | --------------------------------- |
+| Frontend         | React SPA                           | Interactive portal UI             |
+| Operation APIs   | ASP.NET Web API + FastEndpoints     | Structured endpoints, minimal API |
+| Jobs Service     | Shared C# service (in-process)      | Internal job lifecycle management |
+| Messaging        | Azure Event Grid (Custom Topic)     | Native Azure event routing        |
+| Worker Functions | Azure Functions (EventGrid trigger) | Event-driven serverless compute   |
+|                  | or Durable Functions                | For multi-step orchestrations     |
+| Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
+| Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
+| Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
+| Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage requirement  |
+| Infrastructure   | Bicep                               | Declarative Azure IaC             |
+| Language         | C# / .NET 10                        | Long-term support runtime         |
+| Dev Tooling      | VS Code, GitHub Copilot             | AI-assisted development           |
+| Methodology      | GitHub Spec Kit                     | Spec-driven workflow              |
+
+## 6. Component Boundaries
+
+### 6.1. Operation APIs (ASP.NET Web API — FastEndpoints)
+
+Each file operation has a dedicated HTTP endpoint. All operation
+handlers follow the same pattern:
+
+1. Validate the incoming request against the operation contract.
+2. Call the Jobs Service to create a job in Redis (`Submitted`).
+3. Publish a `JobCreated` event to Event Grid with the operation
+   type and parameters.
+4. Return 202 Accepted with the job ID.
+
+Operation handlers MUST NOT execute the file operation directly.
+
+| Endpoint                | Method | Operation      |
+| ----------------------- | ------ | -------------- |
+| `/api/files/move`       | POST   | `move-file`    |
+| `/api/folders/move`     | POST   | `move-folder`  |
+| `/api/files/create`     | POST   | `create-file`  |
+| `/api/files/upload`     | POST   | `upload-file`  |
+| `/api/files/delete`     | DELETE | `delete-file`  |
+
+### 6.2. Jobs Service (Internal — Shared C# Service)
+
+- Registered via dependency injection; consumed by Operation API
+  handlers.
+- Creates a job record in Redis with state `Submitted`, a unique
+  job ID (GUID), operation type, timestamps, and parameters.
+- Provides methods to read and update job state.
+- MUST NOT publish events or execute file operations.
+
+### 6.3. Worker Functions (Azure Functions — EventGrid Trigger / Durable Functions)
+
+- Subscribe to `JobCreated` events.
+- Route to the appropriate operation handler based on `jobType`.
+- Update job state to `Processing` in Redis via the Jobs Service.
+- Publish a `JobStarted` event to signal processing has begun.
+- Execute the file operation (move, create, upload, delete).
+- On success: persist result to SQL, update Redis state to
+  `Completed`, publish `JobCompleted` event.
+- On failure: record error in SQL, update Redis state to `Failed`,
+  publish `JobFailed` event.
+- MUST be idempotent using `eventId` for duplicate detection.
+- Durable Functions MAY be used for multi-step operations that
+  benefit from orchestration (e.g., move folder with many files).
+
+### 6.4. Status API (ASP.NET Web API — FastEndpoints)
+
+- Accepts job status requests (GET by job ID).
+- Reads current state from Redis via the Jobs Service.
+- Returns job status, including state, timestamps, and operation type.
+- MUST NOT write to Redis or SQL.
+
+### 6.5. Portal SPA (React)
+
+- Provides UI for initiating file operations (move, create, upload,
+  delete).
+- Calls the appropriate Operation API endpoint for each action.
+- Polls Status API for job progress.
+- Displays job status and notifications to the user.
+- MUST NOT communicate directly with Event Grid, Redis, or SQL.
+
+### 6.6. Event Grid (Custom Topic)
+
+- Routes events between producers and consumers.
+- Configured with event subscriptions per consumer.
+- Retry policy and dead-letter configuration defined in the
+  infrastructure specification.
+
+## 7. Cross-Cutting Concerns
+
+### 7.1. Observability
+
+- All Azure Functions MUST emit structured log entries via `ILogger`
+  with semantic message templates.
+- All operations MUST propagate a correlation ID (sourced from the
+  job ID) across API calls, events, and database writes.
+- Key operations MUST record duration metrics.
+- Errors MUST be logged with sufficient context for diagnosis.
+
+### 7.2. Error Handling
+
+- API validation errors return 400 Bad Request with a structured
+  error response.
+- Internal errors return 500 Internal Server Error; error details
+  MUST NOT be exposed to callers.
+- Worker failures MUST be recorded in SQL and reflected in Redis
+  state. The worker MUST NOT throw unhandled exceptions that bypass
+  state updates.
+
+### 7.3. Security
+
+- API endpoints MUST validate input to prevent injection attacks.
+- Connection strings and secrets MUST be stored in Azure Key Vault
+  or application settings; they MUST NOT appear in source code or
+  Bicep parameter defaults.
+- CORS policy on API endpoints MUST restrict origins to the
+  portal SPA domain.
+
+### 7.4. Data Retention
+
+- Redis job state is transient. Entries MAY expire after a
+  configurable TTL (default: 24 hours).
+- SQL records are durable and MUST NOT be automatically deleted.
+  Retention policy to be defined in a future specification if needed.
+
+### 7.5. Performance Assumptions
+
+- Expected peak throughput: tens of jobs per minute (learning project
+  scale).
+- No pre-warming or premium scaling is required at this scale.
+- These assumptions justify consumption-tier SKU selections.
+
+## 8. Event Catalog
+
+The system produces and consumes the following events. Full schemas
+are defined in individual event specifications under `specs/events/`.
+
+| Event Name     | Producer        | Consumer(s)      | Trigger                       |
+| -------------- | --------------- | ---------------- | ----------------------------- |
+| `JobCreated`   | Operation APIs  | Worker Functions | Job created for any operation |
+| `JobStarted`   | Worker Function | Status API, Portal SPA, audit/logging | Worker began executing job    |
+| `JobCompleted` | Worker Function | Status API, Portal SPA, audit/logging | File operation succeeded      |
+| `JobFailed`    | Worker Function | Status API, Portal SPA, audit/logging | File operation failed         |
+
+Events MUST conform to the Event Grid event schema with required
+metadata fields: `id`, `eventType`, `eventTime`, `dataVersion`,
+and `source` (see Constitution Section 3.7).
+
+## 9. API Surface Summary
+
+Detailed contracts are defined in feature specifications under
+`specs/api/`.
+
+### Operation Endpoints
+
+| Endpoint                | Method | Purpose                       | Response     |
+| ----------------------- | ------ | ----------------------------- | ------------ |
+| `/api/files/move`       | POST   | Move a file                   | 202 Accepted |
+| `/api/folders/move`     | POST   | Move a folder                 | 202 Accepted |
+| `/api/files/create`     | POST   | Create a new file             | 202 Accepted |
+| `/api/files/upload`     | POST   | Upload a file                 | 202 Accepted |
+| `/api/files/delete`     | DELETE | Delete a file                 | 202 Accepted |
+
+### Status Endpoint
+
+| Endpoint                  | Method | Purpose                     | Response |
+| ------------------------- | ------ | --------------------------- | -------- |
+| `/api/jobs/{id}/status`   | GET    | Retrieve current job status | 200 OK   |
+
+## 10. Out of Scope
+
+The following capabilities are explicitly excluded from the current
+system specification. Adding any of these requires a specification
+amendment.
+
+- User authentication and authorization.
+- Push notifications (WebSocket/SignalR) — polling only for now.
+- Job cancellation.
+- Job queuing and prioritization.
+- Multi-tenant isolation.
+- Horizontal scaling beyond consumption-plan defaults.
+
+## 11. Governing References
+
+| Document                         | Location                            |
+| -------------------------------- | ----------------------------------- |
+| Engineering Constitution         | `specs/constitution.md`             |
+| Infrastructure Specification     | `specs/infrastructure.md`           |
+| Event: JobCreated                | `specs/events/job-created.md`       |
+| Event: JobStarted                | `specs/events/job-started.md`       |
+| Event: JobCompleted              | `specs/events/job-completed.md`     |
+| Event: JobFailed                 | `specs/events/job-failed.md`        |
+| Feature: File Operations API     | `specs/api/file-operations.spec.md` |
+| Feature: Job Status API          | `specs/api/job-status.spec.md`      |
+| Feature: Jobs Service            | `specs/api/jobs-service.spec.md`    |
+| Feature: File Operation Workers  | `specs/worker/file-workers.spec.md` |
+| Feature: Portal UI               | `specs/portal/portal-ui.spec.md`    |
+| Learning Plan                    | `docs/learning-plan.md`            |

@@ -54,7 +54,7 @@ defined purpose and storage location.
 
 ### 2.5. Agent Definitions
 
-- Directory: `agents/`
+- Directory: `.github/agents/`
 - Each agent definition MUST declare: name, bounded responsibility,
   input specifications consumed, output artifacts produced, and
   constraints the agent MUST NOT violate.
@@ -66,7 +66,7 @@ occurred. Events MUST NOT be used as commands or remote procedure
 calls.
 
 3.2. Event names MUST use past-tense verbs (e.g., `JobCreated`,
-`JobCompleted`, `JobFailed`).
+`JobStarted`, `JobCompleted`, `JobFailed`).
 
 3.3. Event producers MUST NOT have knowledge of or dependencies on
 event consumers. Producers publish; consumers subscribe independently.
@@ -80,9 +80,10 @@ more than once MUST produce the same observable outcome.
 3.6. Event payloads MUST be self-contained. Consumers MUST NOT require
 out-of-band lookups to interpret an event's core meaning.
 
-3.7. Events MUST include the following metadata fields: `eventId`
+3.7. Events MUST include the following metadata fields: `id`
 (globally unique), `eventType`, `eventTime` (ISO 8601),
-`dataVersion`, and `source`.
+`dataVersion`, and `source`. The `id` field corresponds to the
+Event Grid standard schema's top-level `id` property.
 
 ## 4. Agent Governance
 
@@ -160,7 +161,7 @@ diagnosis without access to the runtime environment.
 
 ### 5.5. Code Standards
 
-- Target framework: .NET 6+ with C# 10.
+- Target framework: .NET 10.
 - Nullable reference types MUST be enabled.
 - All public API surfaces MUST include XML documentation comments.
 - Magic strings and numbers are prohibited; use constants or
@@ -248,15 +249,17 @@ pubsub-learn/
 │   │   ├── job-completed.md
 │   │   └── job-failed.md
 │   ├── api/                        # API feature specifications
-│   │   ├── job-api.spec.md
+│   │   ├── file-operations.spec.md
+│   │   ├── jobs-service.spec.md
 │   │   └── job-status.spec.md
 │   ├── worker/                     # Worker feature specifications
-│   │   └── job-processor.spec.md
+│   │   └── file-workers.spec.md
 │   └── portal/                     # Portal feature specifications
-│       └── notifications.spec.md
-├── agents/                         # Agent definitions
+│       └── portal-ui.spec.md
+├── .github/
+│   └── agents/                     # Agent definitions
 ├── backend/
-│   └── api-functions/              # Azure Functions (C# 10)
+│   └── api/                        # ASP.NET Web API + FastEndpoints
 ├── worker/                         # Event-triggered Functions
 ├── portal/                         # React SPA
 ├── infra/                          # Bicep templates
@@ -338,8 +341,9 @@ Task:
   <what the agent must produce>
 
 Constraints:
-  - C# 10
-  - Azure Functions
+  - C# / .NET 10
+  - ASP.NET Web API + FastEndpoints (API layer)
+  - Azure Functions (worker layer)
   - Event Grid architecture
   - Cheapest Azure SKU
   - Conform to constitution

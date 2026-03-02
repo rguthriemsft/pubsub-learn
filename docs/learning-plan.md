@@ -8,16 +8,23 @@
 
 This document defines the learning and implementation plan for building a **portal-based job processing system** using:
 
-* **GitHub Spec Kit**
-* **GitHub Copilot (multi-agent workflow)**
-* **C# 10**
-* **Azure Functions**
-* **React SPA**
-* **Azure Event Grid**
-* **Redis job state**
-* **Azure SQL persistence**
+* **GitHub Spec Kit** — spec-driven development methodology and agent pipeline
+* **GitHub Copilot** — AI-assisted multi-agent workflow
+* **C# / .NET 10** — backend language and runtime
+* **ASP.NET Web API + FastEndpoints** — API layer (operation and status endpoints)
+* **Azure Functions** — serverless event-triggered compute (workers)
+* **React SPA** — portal frontend
+* **Azure Event Grid** — event routing between API and worker layers
+* **Azure Cache for Redis** — transient job state
+* **Azure SQL Database** — durable persistence
+* **Bicep** — infrastructure as code
 
-The objective is to learn **spec-driven development** by building a real system end-to-end using AI-assisted engineering workflows.
+The objective is twofold:
+
+1. **Learn spec-driven development** by working through the full Spec Kit pipeline (constitution → specify → clarify → checklist → plan → tasks → analyze → implement)
+2. **Build a complete working application** — the Portal Job Processing System — so that by the end of this plan, you have both mastered the methodology and shipped a functional system
+
+Every phase teaches a Spec Kit concept *and* produces a real artifact toward the final application.
 
 ---
 
@@ -29,32 +36,43 @@ The objective is to learn **spec-driven development** by building a real system 
 React SPA (Portal)
         │
         ▼
-Web API (HTTP)
+Operation APIs (HTTP)
+  POST /api/files/move
+  POST /api/folders/move
+  POST /api/files/create
+  POST /api/files/upload
+  DELETE /api/files/delete
+        │
+        ├── Validate request
+        ├── Jobs Service → Create job in Redis
+        └── Publish JobCreated event
         │
         ▼
 Azure Event Grid Topic
         │
         ▼
-Azure Function (Event Trigger)
+Worker Functions (EventGrid / Durable)
         │
-        ├── Process Job
-        ├── Persist to SQL
-        └── Update Job Status (Redis)
-        │
-        ▼
-Status API
+        ├── Execute file operation
+        ├── Persist result to SQL
+        └── Update job state in Redis
         │
         ▼
-Notifications UI
+Status API  GET /api/jobs/{id}/status
+        │
+        ▼
+Portal (polling)
 ```
 
 ---
 
 ## Architectural Principles
 
+* Operation-specific endpoints (one API per file operation)
+* Shared Jobs Service for transient state management
 * Command/Processing separation
 * Event-first design
-* Loose coupling
+* Loose coupling via Event Grid
 * Idempotent processing
 * Cheapest Azure SKUs possible
 * Specs drive implementation
@@ -63,46 +81,68 @@ Notifications UI
 
 # 3. Technology Stack
 
-| Layer       | Technology                         |
-| ----------- | ---------------------------------- |
-| Frontend    | React SPA                          |
-| API         | Azure Functions (HTTP)             |
-| Messaging   | Azure Event Grid                   |
-| Worker      | Azure Functions (EventGridTrigger) |
-| Cache       | Azure Redis Basic C0               |
-| Database    | Azure SQL Serverless               |
-| Infra       | Bicep                              |
-| Language    | C# 10                              |
-| Dev Tooling | VS Code + Copilot                  |
-| Methodology | Spec Kit                           |
+| Layer       | Technology                            |
+| ----------- | ------------------------------------- |
+| Frontend    | React SPA                             |
+| API         | ASP.NET Web API + FastEndpoints       |
+| Messaging   | Azure Event Grid (Custom Topic)       |
+| Worker      | Azure Functions (EventGrid / Durable) |
+| Cache       | Azure Cache for Redis (Basic C0)      |
+| Database    | Azure SQL Database (Serverless)       |
+| Infra       | Bicep                                 |
+| Language    | C# / .NET 10                          |
+| Dev Tooling | VS Code + GitHub Copilot              |
+| Methodology | GitHub Spec Kit                       |
 
 ---
 
 # 4. Repository Structure
 
 ```
-portal-app/
+pubsub-learn/
+│
+├── .github/
+│   ├── agents/               # Spec Kit agents + custom role agents
+│   └── prompts/              # Spec Kit prompt stubs
+│
+├── .specify/
+│   ├── memory/               # Agent-consumable constitution
+│   ├── templates/            # Spec Kit templates
+│   └── scripts/              # Spec Kit helper scripts
 │
 ├── docs/
-│   └── learning-plan.md
+│   └── learning-plan.md      # This document
 │
 ├── specs/
-│   ├── system.md
-│   ├── events/
-│   ├── api/
-│   ├── worker/
-│   └── portal/
-│
-├── agents/
+│   ├── constitution.md       # Engineering constitution (authoritative)
+│   ├── system.md             # System specification
+│   ├── infrastructure.md     # Infrastructure specification
+│   ├── events/               # Event specifications
+│   │   ├── job-created.md
+│   │   ├── job-completed.md
+│   │   └── job-failed.md
+│   ├── api/                  # API feature specifications
+│   │   ├── file-operations.spec.md
+│   │   ├── jobs-service.spec.md
+│   │   └── job-status.spec.md
+│   ├── worker/               # Worker feature specifications
+│   │   └── file-workers.spec.md
+│   └── portal/               # Portal feature specifications
+│       └── portal-ui.spec.md
 │
 ├── backend/
-│   └── api-functions/
+│   └── api/                  # ASP.NET Web API + FastEndpoints
 │
-├── worker/
+├── worker/                   # Azure Functions — EventGrid triggers
 │
-├── portal/
+├── portal/                   # React SPA
 │
-└── infra/
+├── infra/                    # Bicep templates
+│
+└── tests/
+    ├── contract/             # Contract validation tests
+    ├── integration/          # Integration tests
+    └── unit/                 # Unit tests
 ```
 
 ---
@@ -111,11 +151,13 @@ portal-app/
 
 By completing this project you should be able to:
 
-* Design systems using specifications first
-* Use Copilot as coordinated engineering agents
-* Build event-driven Azure architectures
-* Implement idempotent serverless processing
-* Evolve systems through spec changes rather than rewrites
+* Use the full Spec Kit pipeline to go from idea to working code
+* Write constitutions, system specs, event specs, and feature specs
+* Use `speckit.clarify` and `speckit.checklist` to validate spec quality
+* Create and integrate custom Copilot agents with the Spec Kit pipeline
+* Build event-driven Azure architectures with idempotent processing
+* Generate infrastructure, application code, and tests from specifications
+* Evolve a system through spec changes rather than manual code rewrites
 
 ---
 
@@ -127,6 +169,17 @@ By completing this project you should be able to:
 > Specs define contracts.
 > Agents implement code.
 > Humans approve outcomes.
+
+### Spec Kit Pipeline (the workflow you are learning)
+
+```
+constitution → specify → clarify → checklist → plan → tasks → analyze → implement
+```
+
+Each Spec Kit command feeds the next. The constitution governs all downstream
+artifacts. Feature specs are validated for quality before planning begins.
+Plans produce technical designs. Tasks break designs into executable steps.
+Analysis catches inconsistencies. Implementation generates code.
 
 ---
 
@@ -143,213 +196,667 @@ By completing this project you should be able to:
 * Azure CLI
 * Azure Functions Core Tools
 * Node LTS
-* .NET SDK (C#10 compatible)
+* .NET 10 SDK
+
+### Verify Spec Kit Scaffold
+
+Confirm the Spec Kit project structure exists and agents are discoverable:
+
+* `.github/agents/` — contains `speckit.*.agent.md` files (9 agents)
+* `.github/prompts/` — contains `speckit.*.prompt.md` stubs (9 prompts)
+* `.specify/templates/` — contains constitution, spec, plan, checklist, tasks templates
+* `.specify/memory/` — will hold the agent-consumable constitution
+* `.specify/scripts/` — helper scripts for branch/feature management
 
 ### Outcome
 
-Developer environment ready for spec-driven workflow.
+Developer environment ready for spec-driven workflow. Spec Kit agents
+are installed and callable from Copilot Chat.
+
+### What You Should Learn
+
+Spec Kit requires a specific project scaffold (`.specify/`, `.github/agents/`,
+`.github/prompts/`) — AI-assisted workflows need structured tooling, not just
+an LLM. The agents, templates, and scripts form a pipeline where each step
+feeds the next.
+
+**Resource**: [GitHub Spec Kit](https://github.com/github/spec-kit) — project
+setup and agent reference
 
 ---
 
-## Phase 1 — System Specification
+## Phase 1 — Constitution
 
-Create:
+The constitution is the governance root of the entire project. It establishes
+non-negotiable rules *before* any feature work begins. Every spec, plan, task,
+and line of code traces back to principles declared here.
+
+### Run
+
+Use the `speckit.constitution` prompt to create or update the constitution
+interactively. The agent reads the template at
+`.specify/templates/constitution-template.md`, asks about your project's
+principles, and produces two artifacts:
+
+| Artifact | Location | Purpose |
+| -------- | -------- | ------- |
+| Full constitution | `specs/constitution.md` | Authoritative governance document with all sections, tables, and detailed rules |
+| Agent-consumable summary | `.specify/memory/constitution.md` | Condensed version optimized for agent context windows |
+
+### Deliverables
+
+* `specs/constitution.md` — must include these sections (at minimum):
+  * Authority of Specifications
+  * Specification Types (system, event, feature, infrastructure, agent)
+  * Event-Driven Principles (past-tense naming, idempotency, schema versioning)
+  * Agent Governance (bounded responsibility, validation, human approval)
+  * Implementation Rules (async-first, DI, retry-safe, observability)
+  * Azure Cost Discipline (SKU baseline table, justification requirements)
+  * Change Management (spec-first workflow, breaking change policy)
+  * Repository Structure
+  * Testing Expectations (contract, event handler, API boundary)
+  * AI Collaboration Model
+* `.specify/memory/constitution.md` — condensed principles for agent consumption
+
+### Key Decisions
+
+The constitution uses RFC 2119 language (MUST, SHOULD, MAY) to make rules
+testable and unambiguous. Every downstream checklist and analysis step
+validates against these rules. If a principle is vague, agents cannot
+enforce it — so precision here prevents ambiguity everywhere else.
+
+### What You Should Learn
+
+Governance documents establish testable rules *before* any code exists.
+The MUST/SHOULD/MAY convention (from RFC 2119) transforms vague intentions
+into enforceable constraints. The constitution is the root of the spec
+tree — every checklist item, plan gate, and analysis finding traces back
+to a principle declared here. Getting this right makes everything
+downstream more reliable.
+
+**Resource**: [RFC 2119 — Key words for use in RFCs](https://datatracker.ietf.org/doc/html/rfc2119) —
+the standard for requirement-level language used in specifications
+
+---
+
+## Phase 2 — System Specification
+
+The system spec defines the overall architecture: actors, data flow,
+component boundaries, and constraints. It must conform to the constitution's
+Section 2.1 requirements for what a system specification must contain.
+
+### Create
 
 ```
 specs/system.md
 ```
 
-Define:
+### Define
 
-* system purpose
-* actors
-* workflow
-* architectural constraints
-* event-driven flow
+* System purpose and scope
+* Actors (Portal User, Operation APIs, Jobs Service, Event Grid, Worker
+  Functions, Status API, Redis Cache, SQL Database)
+* High-level workflow (the numbered sequence from request to completion)
+* State machine (Submitted → Processing → Completed/Failed)
+* Supported operations (move-file, move-folder, create-file, upload-file,
+  delete-file)
+* Architectural constraints (event-first, producer independence, idempotent
+  processing, async-first, stateless functions, loose coupling, contract-first)
+* Technology stack with justifications
+* Component boundaries (what each component does and does NOT do)
+* Cross-cutting concerns (observability, error handling, security, data
+  retention, performance assumptions)
+* Event catalog (which events exist, who produces them, who consumes them)
+* API surface summary
+* Out-of-scope declarations
 
 ### Deliverable
 
-A human-authored architecture description.
+A human-authored architecture description that every feature spec,
+event spec, and implementation decision must conform to.
+
+> **Lesson from experience**: During the initial spec authoring for this
+> project, the system spec originally described a generic "Job API"
+> pattern. Reviewing the spec revealed the mismatch — the architecture
+> should use operation-specific endpoints (one API per file operation)
+> with a shared internal Jobs Service. This correction happened at the
+> spec level in minutes. Had it been caught in code, it would have
+> required restructuring multiple function apps, event schemas, and
+> tests. This is the core value proposition of specs-first development.
+
+### What You Should Learn
+
+System specs define actor boundaries and data flow, not implementation
+details. They answer "who does what" and "what talks to what" without
+prescribing how each component is built internally. Catching architecture
+errors at the spec level costs minutes; catching them in code costs hours.
+The C4 model (Context, Containers, Components, Code) provides a useful
+framework for thinking about system boundaries at different zoom levels.
+
+**Resource**: [C4 Model for Software Architecture](https://c4model.com/) —
+a framework for visualizing software architecture at multiple levels of
+abstraction
 
 ---
 
-## Phase 2 — Event Specifications
+## Phase 3 — Event Specifications
 
-Create event contracts.
+Events define the integration boundary between the API layer and the
+worker layer. They are contracts — the only thing the producer and
+consumer agree on is the event schema. This decoupling is what makes
+the system independently deployable.
+
+The constitution (Section 2.2 and 3.x) mandates what each event spec
+must contain:
+
+* Event name (past-tense verb)
+* Source (which component publishes it)
+* Payload schema (with field types and required/optional markers)
+* Delivery guarantees (at-least-once)
+* Idempotency key (how consumers deduplicate)
+* Versioning strategy (`dataVersion` field, additive vs. breaking changes)
+
+### Create
 
 ```
-specs/events/
+specs/events/job-created.md
+specs/events/job-completed.md
+specs/events/job-failed.md
 ```
 
-Required events:
+### Event Summary
 
-* `JobCreated`
-* `JobCompleted`
-* `JobFailed`
+| Event | Producer | Consumer(s) | Trigger |
+| ----- | -------- | ----------- | ------- |
+| `JobCreated` | Operation API handlers | Worker Functions | Job created in Redis with state `Submitted` |
+| `JobCompleted` | Worker Functions | (future use) | File operation succeeded, result persisted to SQL |
+| `JobFailed` | Worker Functions | (future use) | File operation encountered unrecoverable error |
 
-Example structure:
+Each event uses the Azure Event Grid event schema with required metadata
+fields: `eventId`, `eventType`, `eventTime`, `dataVersion`, and `source`
+(constitution Section 3.7).
 
-```
-Event Name
-Source
-Payload
-Delivery Guarantees
-Versioning Strategy
-```
+### Deliverable
 
-### Outcome
+Three event specifications that serve as the integration contracts between
+the API and worker layers.
 
-Events become the primary integration boundary.
+### What You Should Learn
+
+Events as contracts enable producer/consumer independence — the API layer
+can be deployed without the worker layer and vice versa, because their
+only coupling point is the agreed-upon event schema. The `dataVersion`
+field is what allows schemas to evolve without breaking consumers. The
+CloudEvents specification is the industry standard for event metadata;
+your Event Grid schema follows similar patterns with `eventId`,
+`eventType`, `eventTime`, and `source`.
+
+**Resource**: [CloudEvents Specification](https://cloudevents.io/) —
+the industry standard for describing event data in a common way
 
 ---
 
-## Phase 3 — Feature Specifications
+## Phase 4 — Feature Specifications (The Spec Kit Pipeline)
 
-Create vertical feature specs.
+This is the most important phase. You will learn the core Spec Kit
+pipeline by running it for each feature specification. The pipeline
+has three steps that repeat for every spec:
 
 ```
-specs/api/job-api.spec.md
-specs/worker/job-processor.spec.md
+speckit.specify  →  speckit.clarify  →  speckit.checklist
+```
+
+### The Pipeline
+
+| Step | Agent | What It Does |
+| ---- | ----- | ------------ |
+| 1. Specify | `speckit.specify` | Reads the constitution and spec template, asks about your feature, produces a full spec following the template structure |
+| 2. Clarify | `speckit.clarify` | Reviews the spec for ambiguity, asks up to 5 targeted questions, then updates the spec with your answers |
+| 3. Checklist | `speckit.checklist` | Validates the spec against the constitution and checklist template — produces pass/fail items that act as "unit tests for English" |
+
+> **Key concept**: Checklists are *unit tests for English*. They do not
+> test code — they test whether your requirements are complete, consistent,
+> and unambiguous. A failing checklist item means the spec needs work,
+> not the implementation.
+
+### Specs to Create
+
+Run the full `specify → clarify → checklist` pipeline for each spec:
+
+```
+specs/api/file-operations.spec.md
+specs/api/jobs-service.spec.md
 specs/api/job-status.spec.md
-specs/portal/notifications.spec.md
+specs/worker/file-workers.spec.md
+specs/portal/portal-ui.spec.md
 ```
 
-Each spec defines:
+| Spec File | Layer | Covers |
+| --------- | ----- | ------ |
+| `file-operations.spec.md` | API | Operation endpoints (move-file, move-folder, create-file, upload-file, delete-file) — validation, routing, response contracts |
+| `jobs-service.spec.md` | API | Internal Jobs Service — Redis state management, job creation, TTL, state transitions |
+| `job-status.spec.md` | API | Status API — polling endpoint, response shape, cache headers |
+| `file-workers.spec.md` | Worker | Worker Functions — event handling, file operation execution, SQL persistence, status updates |
+| `portal-ui.spec.md` | Portal | React SPA — operation forms, status polling, UX states |
 
-* responsibilities
-* inputs/outputs
-* constraints
-* non-functional requirements
+### Workflow for Each Spec
 
-No implementation details allowed.
+1. **Specify**: `@speckit.specify` — provide the feature name and context.
+   The agent reads the constitution from `.specify/memory/constitution.md`
+   and the template from `.specify/templates/spec-template.md`, then
+   asks you targeted questions about the feature before producing the spec.
+
+2. **Clarify**: `@speckit.clarify` — point it at the spec you just created.
+   It identifies up to 5 areas of ambiguity and asks focused questions.
+   Answer each question; the agent updates the spec in place.
+
+3. **Checklist**: `@speckit.checklist` — point it at the spec. It reads
+   the checklist template from `.specify/templates/checklist-template.md`
+   and produces a pass/fail checklist. Fix any failing items, then
+   re-run until the checklist passes.
+
+### Deliverables
+
+* Five feature specs, each with a passing checklist
+* Checklists stored alongside each spec (e.g., `specs/api/file-operations.checklist.md`)
+
+### What You Should Learn
+
+The `specify → clarify → checklist` pipeline is the core loop of
+spec-driven development. Specify produces a first draft. Clarify
+catches what you forgot to say. Checklist validates that you said
+enough. Running this loop teaches you that *requirements have bugs
+too* — and that finding requirement bugs is cheaper than finding
+code bugs. The checklist is the key innovation: it makes spec
+quality measurable.
+
+**Resource**: [Specification by Example](https://gojko.net/books/specification-by-example/) —
+the foundational concept that requirements should be testable, concrete,
+and validated before implementation begins
 
 ---
 
-## Phase 4 — Copilot Agent Setup
+## Phase 5 — Custom Copilot Agents
 
-Create agent definitions:
+You have been using the built-in Spec Kit agents. Now you create
+project-specific agents that encode your architecture's domain
+knowledge. These agents work *alongside* the Spec Kit agents — they
+do not replace them.
+
+### Agent Architecture
+
+Spec Kit agents own the specification pipeline (specify, clarify,
+checklist, plan, tasks, analyze, implement). Custom agents own
+domain-specific implementation knowledge. They consume the artifacts
+that Spec Kit agents produce.
+
+### Agents to Create
+
+Create executable agent files in `.github/agents/`:
 
 ```
-agents/
+.github/agents/principal-engineer.agent.md
+.github/agents/api-engineer.agent.md
+.github/agents/worker-engineer.agent.md
+.github/agents/react-engineer.agent.md
+.github/agents/quality-engineer.agent.md
 ```
 
-### Required Agents
+| Agent | Role | Consumes | Produces |
+| ----- | ---- | -------- | -------- |
+| Principal Engineer | Validates architecture, enforces boundaries, reviews specs for cross-cutting consistency | All specs, constitution | Architecture decisions, spec approvals |
+| API Engineer | Builds operation API endpoints, integrates Jobs Service, publishes events | `file-operations.spec.md`, `jobs-service.spec.md`, `job-status.spec.md`, event specs | ASP.NET FastEndpoints, Jobs Service class, Event Grid publisher |
+| Worker Engineer | Processes events, executes file operations, persists to SQL, updates Redis state | `file-workers.spec.md`, event specs | C# Azure Function Event Grid triggers, SQL persistence, file operation handlers |
+| React Engineer | Builds SPA operation forms and status views, implements polling | `portal-ui.spec.md`, `job-status.spec.md` | React components, API client, polling logic |
+| Quality Engineer | Enforces async correctness, DI patterns, idempotency, test coverage | All implementation code, specs | Code reviews, test guidance, refactoring suggestions |
 
-#### Principal Engineer
+### What Each Agent File Contains
 
-* validates architecture
-* enforces boundaries
-* reviews specs
+Use the agent file template at `.specify/templates/agent-file-template.md`
+as a reference. Each agent file defines:
 
-#### API Engineer
+* **Role** — one-sentence bounded responsibility
+* **Instructions** — what the agent must do (and must NOT do)
+* **Context** — which specs and files the agent reads
+* **Constraints** — technology stack, patterns, and rules from the constitution
+* **Output expectations** — what the agent produces and in what format
 
-* builds HTTP endpoints
-* publishes events
+### Integration Pattern
 
-#### Worker Engineer
+Custom agents are invoked by name in Copilot Chat:
 
-* processes Event Grid events
-* updates SQL + Redis
+```
+@api-engineer implement the move-file endpoint per specs/api/file-operations.spec.md
+```
 
-#### React Engineer
+The agent reads its instructions, loads the referenced spec, applies
+the constitution's implementation rules, and produces code that
+conforms to the spec.
 
-* builds SPA features
-* implements polling/notifications
+### Deliverables
 
-#### C# Quality Engineer
+* Five agent files in `.github/agents/`
+* Each agent scoped to a single architectural layer
+* Each agent references the specs it consumes
 
-* enforces async correctness
-* DI patterns
-* idempotency
+### What You Should Learn
+
+Custom agents encode domain knowledge that would otherwise live only
+in your head. By writing an agent file for each architectural role,
+you make that knowledge executable — any team member (or AI) can pick
+up where you left off. The key design principle is *bounded
+responsibility*: each agent owns one layer and cannot reach into
+another. This mirrors the architectural boundaries in your system spec.
+
+**Resource**: [GitHub Copilot Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/adding-repository-custom-instructions-for-github-copilot) —
+how to create repository-level instructions that shape Copilot's behavior
 
 ---
 
-## Phase 5 — Spec → Code Workflow
+## Phase 6 — Technical Planning
 
-For each feature:
+With validated specs and agents in place, you now produce technical
+plans. The `speckit.plan` agent reads a spec and generates a plan
+that covers research items, data model decisions, API contracts,
+and architectural decision records (ADRs).
 
-1. Principal Engineer reviews spec
-2. Implementation agent generates code
-3. Quality agent reviews output
-4. Human approves and commits
+### Run
 
-### Workflow Loop
+For each feature spec, invoke `@speckit.plan` and point it at the spec.
+The agent reads the plan template from `.specify/templates/plan-template.md`
+and produces:
+
+| Artifact | Purpose |
+| -------- | ------- |
+| `research.md` | Open questions that need investigation before implementation |
+| `data-model.md` | Entity definitions, relationships, storage decisions |
+| `contracts/` | API request/response shapes, event schemas, interface definitions |
+| `adr/` | Architectural Decision Records — decisions with context and consequences |
+
+### Feature Plans to Create
 
 ```
-Spec → Review → Generate → Review → Commit
+specs/api/file-operations.plan.md
+specs/api/jobs-service.plan.md
+specs/api/job-status.plan.md
+specs/worker/file-workers.plan.md
+specs/portal/portal-ui.plan.md
 ```
+
+### What the Plan Captures
+
+Plans answer "how will we build this?" while specs answer "what are we
+building?" A plan for `jobs-service.spec.md` might include:
+
+* **Research**: Redis data structure choice (Hash vs. String), TTL strategy
+* **Data model**: Job entity fields, Redis key pattern (`job:{id}`),
+  state enum values
+* **Contracts**: `IJobsService` interface methods, Redis serialization format
+* **ADR**: "Why Redis Hash over String" — context, decision, consequences
+
+### Deliverables
+
+* Five plan documents, one per feature spec
+* Each plan references the spec it implements
+
+### What You Should Learn
+
+Plans separate "what" from "how." The spec defines requirements;
+the plan defines the approach. This separation means you can change
+the approach (e.g., swap Redis for Memcached) without changing the
+spec, and you can change the spec (e.g., add a new field) without
+invalidating the entire plan. ADRs are particularly valuable — they
+capture *why* a decision was made, which is the context most often
+lost in codebases.
+
+**Resource**: [Architectural Decision Records](https://adr.github.io/) —
+a lightweight format for capturing significant architecture decisions
+and their context
 
 ---
 
-## Phase 6 — Infrastructure as Specification
+## Phase 7 — Task Breakdown and Cross-Artifact Analysis
 
-Create:
+Plans describe the approach. Now you decompose them into ordered,
+implementable tasks and validate everything before writing code.
 
-```
-infra/infra.spec.md
-```
+### Step 1: Task Breakdown
 
-Define Azure resources:
+For each plan, run `@speckit.tasks`. The agent reads the tasks template
+from `.specify/templates/tasks-template.md` and produces an ordered
+list of implementation tasks. Each task:
 
-| Service    | SKU          |
-| ---------- | ------------ |
-| Functions  | Consumption  |
-| Event Grid | Custom Topic |
-| Redis      | Basic C0     |
-| SQL        | Serverless   |
-| Storage    | Standard LRS |
+* Has a clear scope (one responsibility)
+* Lists its prerequisites (which tasks must complete first)
+* References the spec section it implements
+* Estimates relative complexity
 
-Agents generate Bicep templates from infra spec.
+### Step 2: Cross-Artifact Analysis
 
----
+Run `@speckit.analyze` across all specs, plans, and task lists. This
+agent is **read-only** — it does not modify any files. It catches:
 
-## Phase 7 — Implementation Order
+* Contradictions between specs (e.g., two specs claiming ownership of
+  the same responsibility)
+* Missing coverage (a spec requirement that no task addresses)
+* Boundary violations (a task that crosses architectural layers)
+* Constitution violations (a plan that breaks a MUST rule)
 
-Build strictly in this sequence:
+Fix any findings by updating the relevant spec, plan, or task list,
+then re-run the analysis until it passes clean.
 
-1. Event specs
-2. Infrastructure
-3. Job Creation API
-4. Event Grid publishing
-5. Worker Function
-6. SQL persistence
-7. Job Status API
-8. React notifications component
+### Deliverables
 
----
+* Task lists for each feature plan
+* A clean analysis report with no unresolved findings
 
-## Phase 8 — System Evolution Exercise
+### What You Should Learn
 
-Modify requirements:
+Task breakdown forces you to think about implementation order — which
+pieces must exist before others can be built. The analysis step is
+the "integration test" of your specification suite — it validates
+that all the individual specs, plans, and tasks are consistent with
+each other and with the constitution. Running analysis before writing
+code is dramatically cheaper than discovering inconsistencies during
+implementation.
 
-Example:
-
-> Replace polling with push notifications.
-
-Update specs only.
-
-Allow agents to refactor implementation.
-
-Goal: experience spec-driven evolution.
+**Resource**: [Vertical Slice Architecture](https://www.jimmybogard.com/vertical-slice-architecture/) —
+an approach to organizing work by feature slices rather than
+horizontal layers, which aligns well with task-per-feature decomposition
 
 ---
 
-# 8. Copilot Prompt Pattern
+## Phase 8 — Infrastructure Specification and Build
 
-Always structure prompts as:
+Infrastructure is a specification too. You define what Azure resources
+the system needs, what SKUs they use, and what constraints govern them.
+Then you generate Bicep templates from the spec.
+
+### Create
 
 ```
-Context:
-<spec content>
+specs/infrastructure.md
+```
 
-Task:
-<what agent must do>
+### Define
 
-Constraints:
-- C# 10
-- Azure Functions
-- Event Grid architecture
-- cheapest Azure SKU
+| Service | SKU | Justification |
+| ------- | --- | ------------- |
+| Azure Functions | Consumption | Pay-per-execution, auto-scale to zero, sufficient for async job processing |
+| Event Grid | Custom Topic | Native Azure eventing, at-least-once delivery, filtering by event type |
+| Redis Cache | Basic C0 | Cheapest tier, sufficient for job state TTL (≤100 concurrent jobs) |
+| SQL Database | Serverless | Auto-pause after idle, pay for actual compute, sufficient for completed job records |
+| Storage Account | Standard LRS | File operation target, locally redundant is acceptable for learning project |
+
+The spec must include:
+
+* Resource inventory with SKU justifications (constitution Section 6)
+* Networking constraints (all resources in same region, no VNet for learning scope)
+* Identity and access (Managed Identity for Function-to-Redis, Function-to-SQL,
+  Function-to-EventGrid, Function-to-Storage)
+* Naming conventions
+* Environment strategy (single environment for learning scope)
+
+### Generate Bicep
+
+Run `@speckit.implement` on `specs/infrastructure.md` with the
+api-engineer or a dedicated infra agent. The agent produces:
+
+```
+infra/main.bicep
+infra/modules/
+```
+
+### Deliverables
+
+* `specs/infrastructure.md` — the authoritative resource definition
+* `infra/main.bicep` + modules — generated from the spec
+
+### What You Should Learn
+
+Infrastructure-as-Code is most reliable when it derives from a spec.
+The spec captures *intent* ("we need Redis for job state with a 1-hour
+TTL"); the Bicep captures *implementation* ("deploy a `Microsoft.Cache/redis`
+resource with SKU `C0`"). When requirements change, you update the spec
+first, then regenerate or update the Bicep. This is the same
+spec-first pattern applied to infrastructure instead of application code.
+
+**Resource**: [Azure Bicep Documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/overview?tabs=bicep) —
+the declarative language for deploying Azure resources
+
+---
+
+## Phase 9 — Implementation
+
+With validated specs, passing checklists, technical plans, ordered
+tasks, a clean analysis, and infrastructure in place — you now write
+code. The `speckit.implement` agent reads a spec and its associated
+plan/tasks and generates implementation code.
+
+### Build Order
+
+Follow this strict sequence (each step depends on the ones before it):
+
+| Order | Component | Agent | Spec |
+| ----- | --------- | ----- | ---- |
+| 1 | Infrastructure | `speckit.implement` | `specs/infrastructure.md` |
+| 2 | Shared contracts | API Engineer | Event schemas, `IJobsService` interface |
+| 3 | Jobs Service | API Engineer | `specs/api/jobs-service.spec.md` |
+| 4 | Operation APIs | API Engineer | `specs/api/file-operations.spec.md` |
+| 5 | Event Grid publishing | API Engineer | Event specs + `file-operations.spec.md` |
+| 6 | Worker Functions | Worker Engineer | `specs/worker/file-workers.spec.md` |
+| 7 | SQL persistence | Worker Engineer | `file-workers.spec.md` data model |
+| 8 | Status API | API Engineer | `specs/api/job-status.spec.md` |
+| 9 | React Portal | React Engineer | `specs/portal/portal-ui.spec.md` |
+
+### Implementation Workflow
+
+For each component:
+
+1. `@speckit.implement` — generates code from the spec and plan
+2. `@quality-engineer` — reviews the generated code against the spec
+3. `@principal-engineer` — validates that boundaries are respected
+4. Human review and commit
+
+### Deliverables
+
+* Working application code for all layers
+* Each component traceable to the spec that defines it
+
+### What You Should Learn
+
+Implementation is the *last* step, not the first. By the time you
+write code, you have already validated the requirements (checklist),
+planned the approach (plan), ordered the work (tasks), and verified
+consistency (analysis). The code almost writes itself because the
+decisions have already been made. When agents generate code from
+specs, the spec becomes a *reproducible build input* — you can
+regenerate the implementation if the spec changes.
+
+**Resource**: [GitHub Copilot Chat Documentation](https://docs.github.com/en/copilot/using-github-copilot/copilot-chat/using-github-copilot-chat-in-your-ide) —
+how to use Copilot Chat with agents and custom instructions
+
+---
+
+## Phase 10 — System Evolution Exercise
+
+The real test of spec-driven development is evolution. You will modify
+a system requirement and propagate the change through every layer
+of the specification suite — without touching code first.
+
+### Scenario
+
+> Replace status polling with push notifications using Azure SignalR.
+
+### Steps
+
+1. **Update `specs/system.md`** — add SignalR as an actor, update the
+   workflow sequence to include push notifications, add SignalR to
+   the technology stack with SKU justification
+
+2. **Update `specs/infrastructure.md`** — add Azure SignalR Service
+   (Free tier), update Managed Identity assignments
+
+3. **Create or update specs** — run the `specify → clarify → checklist`
+   pipeline for any new or changed feature specs:
+   * Update `specs/portal/portal-ui.spec.md` — replace polling with
+     SignalR connection
+   * Update `specs/api/job-status.spec.md` — add SignalR hub endpoint
+   * Update `specs/worker/file-workers.spec.md` — add SignalR
+     notification after job completion
+
+4. **Re-run `speckit.plan`** — update technical plans for affected specs
+
+5. **Re-run `speckit.tasks`** — regenerate task lists
+
+6. **Re-run `speckit.analyze`** — validate cross-artifact consistency
+   with the new requirement
+
+7. **Re-run `speckit.implement`** — generate updated code from
+   the changed specs
+
+### Deliverables
+
+* Updated specs reflecting the new requirement
+* Clean analysis report
+* Updated implementation (if time permits)
+
+### What You Should Learn
+
+Spec-driven evolution means the change flows top-down: requirement →
+spec → plan → tasks → code. At each level, you can validate that the
+change is consistent before propagating further. Contrast this with
+code-first evolution, where a requirement change triggers ad-hoc code
+modifications with no systematic way to verify completeness. The ability
+to re-run the entire `specify → clarify → checklist → plan → tasks →
+analyze → implement` pipeline on changed specs is what makes the
+system maintainable over time.
+
+**Resource**: [Building Evolutionary Architectures](https://www.oreilly.com/library/view/building-evolutionary-architectures/9781492097532/) —
+principles for designing systems that support guided, incremental change
+
+---
+
+# 8. Spec Kit Command Reference
+
+| Command | Agent | Input | Output | When to Use |
+| ------- | ----- | ----- | ------ | ----------- |
+| `speckit.constitution` | `speckit.constitution.agent.md` | Project principles, constraints | `specs/constitution.md` + `.specify/memory/constitution.md` | Once at project start, or when governance rules change |
+| `speckit.specify` | `speckit.specify.agent.md` | Feature name, context | Feature spec (`.spec.md`) | When defining a new feature or component |
+| `speckit.clarify` | `speckit.clarify.agent.md` | A spec file | Updated spec with ambiguities resolved | After specify, before checklist |
+| `speckit.checklist` | `speckit.checklist.agent.md` | A spec file | Pass/fail checklist (`.checklist.md`) | After clarify, to validate spec quality |
+| `speckit.plan` | `speckit.plan.agent.md` | A validated spec | Technical plan (research, data model, contracts, ADRs) | After checklist passes |
+| `speckit.tasks` | `speckit.tasks.agent.md` | A plan | Ordered implementation tasks | After plan, before implementation |
+| `speckit.analyze` | `speckit.analyze.agent.md` | All specs, plans, tasks | Analysis report (read-only) | Before implementation, to catch cross-artifact issues |
+| `speckit.implement` | `speckit.implement.agent.md` | Spec + plan + tasks | Implementation code | When ready to write code |
+| `speckit.taskstoissues` | `speckit.taskstoissues.agent.md` | Tasks file | GitHub Issues | When ready to track work in GitHub |
+
+### Pipeline Flow
+
+```
+constitution → specify → clarify → checklist → plan → tasks → analyze → implement
+                                                                              ↓
+                                                                       taskstoissues
 ```
 
 ---
@@ -358,23 +865,38 @@ Constraints:
 
 The project is successful when:
 
-* Features originate from specs
-* Agents can regenerate components safely
-* Architecture remains consistent
-* Costs remain minimal
-* System evolves via specification updates
+**Spec Kit Mastery**
+* You can run the full `specify → clarify → checklist → plan → tasks →
+  analyze → implement` pipeline without guidance
+* Checklists catch requirement gaps before implementation begins
+* Analysis catches cross-artifact inconsistencies before code is written
+* You understand when to re-run which pipeline step after a change
+
+**Application Completeness**
+* All five feature specs have passing checklists
+* Infrastructure is defined in spec and deployed via Bicep
+* All nine components in the build order are implemented
+* Custom agents successfully generate code from specs
+* The system evolution exercise demonstrates top-down change propagation
+
+**Process Quality**
+* Every line of code traces to a spec requirement
+* Architecture remains consistent across all layers
+* Costs stay within the constitution's SKU baseline
+* The system can evolve via spec updates rather than ad-hoc code changes
 
 ---
 
 # 10. Expected Timeline
 
-| Week | Focus                     |
-| ---- | ------------------------- |
-| 1    | Specs + agents            |
-| 2    | API + events              |
-| 3    | Worker processing         |
-| 4    | Portal UI                 |
-| 5    | Refactor via spec changes |
+| Week | Phases | Focus |
+| ---- | ------ | ----- |
+| 1 | 0–1 | Environment setup, constitution |
+| 2 | 2–3 | System specification, event specifications |
+| 3 | 4 | Feature specifications (specify → clarify → checklist pipeline) |
+| 4 | 5–6 | Custom agents, technical planning |
+| 5 | 7–9 | Task breakdown, analysis, implementation |
+| 6 | 10 | System evolution exercise |
 
 ---
 
@@ -382,6 +904,7 @@ The project is successful when:
 
 > The specification is the source of truth.
 > Code is a generated artifact.
+> The pipeline validates both.
 
 ---
 

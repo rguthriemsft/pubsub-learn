@@ -70,7 +70,7 @@ deprecation periods. No implementation change MAY precede its spec change.
 
 ## Implementation Rules
 
-- Target: .NET 6+ / C# 10. Nullable reference types MUST be enabled.
+- Target: .NET 10. Nullable reference types MUST be enabled.
 - Retry-safe handlers: upsert patterns, idempotency keys, no unrepeatable side effects.
 - XML documentation on all public API surfaces.
 - No magic strings or numbers; use constants or configuration.
@@ -92,9 +92,9 @@ deprecation periods. No implementation change MAY precede its spec change.
 
 ## Repository Structure
 
-Specifications in `specs/`, source in `backend/`, `worker/`, `portal/`, `infra/`.
-No spec file MAY reside inside source directories. Full layout defined in
-`specs/constitution.md` Section 8.
+Specifications in `specs/`, agents in `.github/agents/`, source in `backend/`,
+`worker/`, `portal/`, `infra/`. No spec file MAY reside inside source
+directories. Full layout defined in `specs/constitution.md` Section 8.
 
 ## Governance
 
