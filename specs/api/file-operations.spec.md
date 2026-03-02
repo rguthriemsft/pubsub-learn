@@ -1,0 +1,495 @@
+# Feature Specification: File Operations API
+
+**Status**: Draft
+**Created**: 2026-03-01
+**Last Updated**: 2026-03-01
+**Governing Specs**: `specs/system.md`, `specs/constitution.md`
+
+---
+
+## 1. Overview
+
+The File Operations API provides five dedicated HTTP endpoints — one
+per file operation — that accept user requests, validate input,
+create jobs via the Jobs Service, publish `JobCreated` events to
+Event Grid, and return a job ID for status polling.
+
+These endpoints form the system's command surface. They initiate
+asynchronous work but MUST NOT execute file operations directly
+(system.md §4.1, §6.1).
+
+## 2. Responsibilities
+
+The File Operations API layer is responsible for:
+
+1. Receiving HTTP requests from the Portal SPA.
+2. Validating request payloads against operation-specific contracts.
+3. Calling the Jobs Service to create a job record in Redis with
+   state `Submitted`.
+4. Publishing a `JobCreated` event to Event Grid with the job ID,
+   `jobType`, and operation parameters.
+5. Returning 202 Accepted with the job ID to the caller.
+
+The File Operations API layer MUST NOT:
+
+- Execute file operations (move, create, upload, delete).
+- Read or write job state directly in Redis (MUST use Jobs Service).
+- Subscribe to or consume events.
+- Access SQL Database.
+- Have knowledge of or dependencies on Worker Functions (§4.2).
+
+## 3. Technology
+
+| Concern    | Technology                      | Reference        |
+| ---------- | ------------------------------- | ---------------- |
+| Framework  | ASP.NET Web API + FastEndpoints | system.md §5     |
+| Language   | C# / .NET 10                    | system.md §5     |
+| DI         | Built-in DI framework           | constitution §5.2|
+| Jobs       | Jobs Service (NuGet package)    | system.md §6.2   |
+| Messaging  | Azure Event Grid (Custom Topic) | system.md §5     |
+| Hosting    | Azure Functions (HTTP trigger)  | system.md §5     |
+
+## 4. Endpoint Contracts
+
+All endpoints are hosted under the `/api` path prefix. Each endpoint
+maps to exactly one `jobType`. Every endpoint follows the same
+handler pattern defined in system.md §6.1.
+
+### 4.1. Move File
+
+| Attribute   | Value                        |
+| ----------- | ---------------------------- |
+| Endpoint    | `POST /api/files/move`       |
+| `jobType`   | `move-file`                  |
+| Description | Move a file to a new location|
+
+#### Request Body
+
+```json
+{
+  "sourcePath": "/documents/report.pdf",
+  "destinationPath": "/archive/2026/report.pdf"
+}
+```
+
+| Field             | Type   | Required | Constraints                      |
+| ----------------- | ------ | -------- | -------------------------------- |
+| `sourcePath`      | string | MUST     | Non-empty. Valid path format.    |
+|                   |        |          | MUST NOT equal `destinationPath`.|
+| `destinationPath` | string | MUST     | Non-empty. Valid path format.    |
+
+#### Success Response
+
+```
+HTTP/1.1 202 Accepted
+Content-Type: application/json
+```
+
+```json
+{
+  "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "jobType": "move-file",
+  "status": "Submitted",
+  "statusUrl": "/api/jobs/3fa85f64-5717-4562-b3fc-2c963f66afa6/status"
+}
+```
+
+### 4.2. Move Folder
+
+| Attribute   | Value                          |
+| ----------- | ------------------------------ |
+| Endpoint    | `POST /api/folders/move`       |
+| `jobType`   | `move-folder`                  |
+| Description | Move a folder to a new location|
+
+#### Request Body
+
+```json
+{
+  "sourcePath": "/documents/reports",
+  "destinationPath": "/archive/2026/reports"
+}
+```
+
+| Field             | Type   | Required | Constraints                      |
+| ----------------- | ------ | -------- | -------------------------------- |
+| `sourcePath`      | string | MUST     | Non-empty. Valid path format.    |
+|                   |        |          | MUST NOT equal `destinationPath`.|
+| `destinationPath` | string | MUST     | Non-empty. Valid path format.    |
+
+#### Success Response
+
+Same structure as §4.1 with `"jobType": "move-folder"`.
+
+### 4.3. Create File
+
+| Attribute   | Value                              |
+| ----------- | ---------------------------------- |
+| Endpoint    | `POST /api/files/create`           |
+| `jobType`   | `create-file`                      |
+| Description | Create a new file with content     |
+
+#### Request Body
+
+```json
+{
+  "path": "/documents/notes.txt",
+  "content": "Initial file content"
+}
+```
+
+| Field     | Type   | Required | Constraints                          |
+| --------- | ------ | -------- | ------------------------------------ |
+| `path`    | string | MUST     | Non-empty. Valid path format.        |
+| `content` | string | MAY      | Defaults to empty string if omitted. |
+
+#### Success Response
+
+Same structure as §4.1 with `"jobType": "create-file"`.
+
+### 4.4. Upload File
+
+| Attribute   | Value                                |
+| ----------- | ------------------------------------ |
+| Endpoint    | `POST /api/files/upload`             |
+| `jobType`   | `upload-file`                        |
+| Description | Upload a file to a target location   |
+
+#### Request Body
+
+```json
+{
+  "destinationPath": "/uploads/image.png",
+  "blobReference": "staging/abc123/image.png"
+}
+```
+
+| Field             | Type   | Required | Constraints                        |
+| ----------------- | ------ | -------- | ---------------------------------- |
+| `destinationPath` | string | MUST     | Non-empty. Valid path format.      |
+| `blobReference`   | string | MUST     | Non-empty. References an existing  |
+|                   |        |          | blob in staging storage.           |
+
+#### Success Response
+
+Same structure as §4.1 with `"jobType": "upload-file"`.
+
+### 4.5. Delete File
+
+| Attribute   | Value                          |
+| ----------- | ------------------------------ |
+| Endpoint    | `DELETE /api/files/delete`     |
+| `jobType`   | `delete-file`                  |
+| Description | Delete a file at a given path  |
+
+#### Request Body
+
+```json
+{
+  "path": "/documents/old-report.pdf"
+}
+```
+
+| Field  | Type   | Required | Constraints                   |
+| ------ | ------ | -------- | ----------------------------- |
+| `path` | string | MUST     | Non-empty. Valid path format. |
+
+#### Success Response
+
+Same structure as §4.1 with `"jobType": "delete-file"`.
+
+## 5. Common Response Contracts
+
+All five endpoints share the same response structures for success
+and error cases.
+
+### 5.1. Success Response (202 Accepted)
+
+Returned when the job is created successfully.
+
+```json
+{
+  "jobId": "<GUID>",
+  "jobType": "<operation-type>",
+  "status": "Submitted",
+  "statusUrl": "/api/jobs/<jobId>/status"
+}
+```
+
+| Field       | Type   | Always Present | Description                       |
+| ----------- | ------ | -------------- | --------------------------------- |
+| `jobId`     | string | MUST           | GUID assigned by the Jobs Service |
+| `jobType`   | string | MUST           | One of the five operation types   |
+| `status`    | string | MUST           | Always `Submitted` at this point  |
+| `statusUrl` | string | MUST           | Relative URL to poll for status   |
+
+### 5.2. Validation Error Response (400 Bad Request)
+
+Returned when the request payload fails validation.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Validation Failed",
+  "status": 400,
+  "errors": {
+    "sourcePath": ["sourcePath is required."],
+    "destinationPath": ["destinationPath must not equal sourcePath."]
+  }
+}
+```
+
+| Field    | Type   | Description                                     |
+| -------- | ------ | ----------------------------------------------- |
+| `type`   | string | RFC 9110 reference for 400 status               |
+| `title`  | string | Human-readable error summary                    |
+| `status` | int    | HTTP status code (400)                          |
+| `errors` | object | Map of field names to validation error messages |
+
+This follows the [RFC 7807 Problem Details](https://www.rfc-editor.org/rfc/rfc7807)
+format used by ASP.NET by default.
+
+### 5.3. Internal Server Error Response (500)
+
+Returned when an unrecoverable error occurs during job creation
+(e.g., Redis unavailable, Event Grid publish failure).
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+  "title": "Internal Server Error",
+  "status": 500
+}
+```
+
+Error details MUST NOT be exposed to the caller (system.md §7.2).
+The error MUST be logged via `ILogger` with sufficient context for
+diagnosis (constitution §5.4.4).
+
+### 5.4. Content Negotiation
+
+- All endpoints MUST accept `application/json` request bodies.
+- All endpoints MUST return `application/json` responses.
+- Requests with unsupported `Content-Type` MUST return
+  415 Unsupported Media Type.
+
+## 6. Handler Workflow
+
+Every operation endpoint handler follows the same sequence. This
+matches system.md §3 steps 2–6 and §6.1.
+
+```
+1. Receive HTTP request.
+2. Validate request body against the operation contract (§4.x).
+   → On failure: return 400 Bad Request (§5.2).
+3. Call Jobs Service to create job:
+   - Jobs Service assigns job ID (GUID).
+   - Jobs Service writes state `Submitted` to Redis with
+     `jobType`, timestamps, and operation parameters.
+   → On failure: return 500 Internal Server Error (§5.3).
+4. Publish `JobCreated` event to Event Grid with:
+   - `jobId`, `jobType`, `source` (endpoint path),
+     `submittedAt`, `parameters`, `correlationId`.
+   → On failure: log error, return 500 Internal Server Error.
+5. Return 202 Accepted with job ID and status URL (§5.1).
+```
+
+### 6.1. Event Grid Publish Failure
+
+If the `JobCreated` event fails to publish after the job is created
+in Redis, the handler MUST:
+
+1. Log the failure with the job ID and error details.
+2. Return 500 Internal Server Error to the caller.
+
+The job record remains in Redis with state `Submitted`. Because no
+Worker will receive the event, the job will be orphaned until the
+Redis TTL expires (system.md §7.4). Orphaned job detection is out
+of scope for this specification (system.md §10).
+
+### 6.2. Correlation ID
+
+The `correlationId` in the `JobCreated` event defaults to the
+`jobId` value. If the incoming HTTP request includes an
+`X-Correlation-ID` header, that value MUST be used instead
+(system.md §7.1).
+
+## 7. Input Validation Rules
+
+### 7.1. Path Validation
+
+All path fields (`sourcePath`, `destinationPath`, `path`) MUST be
+validated against these rules:
+
+| Rule                     | Constraint                                  |
+| ------------------------ | ------------------------------------------- |
+| Required                 | MUST NOT be null or empty                   |
+| Maximum length           | 1024 characters                             |
+| Allowed characters       | Alphanumeric, `/`, `-`, `_`, `.`, spaces    |
+| Path traversal           | MUST NOT contain `..` or start with `../`   |
+| Leading slash            | MUST start with `/`                         |
+| Trailing slash           | MUST NOT end with `/` (files only)          |
+| Reserved names           | MUST NOT match OS-reserved names (e.g.,     |
+|                          | `CON`, `NUL`, `PRN` on Windows)             |
+
+Path validation failures MUST return 400 Bad Request with a message
+identifying the invalid field and the violated rule.
+
+### 7.2. Source/Destination Equality
+
+For `move-file` and `move-folder`, `sourcePath` MUST NOT equal
+`destinationPath` (case-insensitive comparison). Violation returns
+400 Bad Request.
+
+### 7.3. Blob Reference Validation (upload-file)
+
+The `blobReference` field MUST:
+
+- Be non-empty.
+- Match the format of a valid Azure Blob Storage path segment.
+- MUST NOT contain path traversal sequences (`..`).
+
+Existence validation of the referenced blob is NOT performed at
+the API layer. The Worker Function validates blob existence at
+processing time.
+
+### 7.4. Content Field (create-file)
+
+The `content` field is optional. When omitted, the Jobs Service
+records an empty string as the default. No maximum content length
+is enforced at the API layer for this learning project.
+
+## 8. Non-Functional Requirements
+
+### 8.1. Performance
+
+- Endpoint handlers MUST complete within the Azure Functions
+  HTTP trigger timeout (230 seconds default, but handlers should
+  target sub-second response times for the expected workload).
+- The handler workflow (validate → create job → publish event →
+  respond) involves two I/O operations (Redis write, Event Grid
+  publish). Both MUST use async/await (constitution §5.1).
+
+### 8.2. Observability
+
+- Every request MUST be logged with: endpoint path, `jobType`,
+  `jobId` (after creation), and duration.
+- Validation failures MUST be logged at Warning level with the
+  field name and violation.
+- Event Grid publish failures MUST be logged at Error level with
+  the job ID and exception details.
+- All log entries MUST use structured logging via `ILogger` with
+  semantic message templates (constitution §5.4.1).
+
+### 8.3. Security
+
+- All input MUST be validated before processing to prevent
+  injection attacks (system.md §7.3).
+- Path traversal sequences MUST be rejected (§7.1).
+- CORS MUST restrict origins to the Portal SPA domain
+  (system.md §7.3).
+- Connection strings and secrets MUST NOT appear in source code
+  (constitution §5.5, system.md §7.3).
+
+### 8.4. Idempotency
+
+Operation API handlers are NOT idempotent. Each valid request
+creates a new job with a unique job ID. If the Portal SPA submits
+the same operation twice, two separate jobs are created. Duplicate
+detection at the API layer is out of scope (system.md §10).
+
+## 9. Constraints
+
+- Handlers MUST NOT execute file operations directly (§2,
+  system.md §4.1, §6.1).
+- Handlers MUST NOT have knowledge of Worker Functions
+  (system.md §4.2).
+- Handlers MUST use the Jobs Service for all Redis interactions
+  (system.md §6.2).
+- All I/O MUST be async (constitution §5.1).
+- Nullable reference types MUST be enabled (constitution §5.5).
+- All public API surfaces MUST include XML documentation comments
+  (constitution §5.5).
+- Magic strings and numbers are prohibited — use constants
+  (constitution §5.5).
+
+## 10. Acceptance Scenarios
+
+### 10.1. Successful Job Creation
+
+**Given** a valid request body for any operation endpoint
+**When** the handler processes the request
+**Then** a job is created in Redis with state `Submitted`
+**And** a `JobCreated` event is published to Event Grid
+**And** the response is 202 Accepted with the job ID and status URL
+
+### 10.2. Validation Failure — Missing Required Field
+
+**Given** a request body missing a required field
+**When** the handler validates the request
+**Then** the response is 400 Bad Request
+**And** the `errors` object identifies the missing field
+**And** no job is created in Redis
+**And** no event is published
+
+### 10.3. Validation Failure — Path Traversal
+
+**Given** a request body with a path containing `..`
+**When** the handler validates the path
+**Then** the response is 400 Bad Request
+**And** the error message identifies the path traversal violation
+
+### 10.4. Validation Failure — Source Equals Destination
+
+**Given** a `move-file` request where `sourcePath` equals
+`destinationPath` (case-insensitive)
+**When** the handler validates the request
+**Then** the response is 400 Bad Request
+**And** the error message identifies the equality violation
+
+### 10.5. Redis Failure During Job Creation
+
+**Given** a valid request body
+**When** the Jobs Service fails to write to Redis
+**Then** the response is 500 Internal Server Error
+**And** no event is published
+**And** the error is logged at Error level
+
+### 10.6. Event Grid Publish Failure
+
+**Given** a valid request body and a job created in Redis
+**When** the Event Grid publish operation fails
+**Then** the response is 500 Internal Server Error
+**And** the job remains in Redis with state `Submitted`
+**And** the failure is logged at Error level with the job ID
+
+### 10.7. Unsupported Content Type
+
+**Given** a request with `Content-Type: text/xml`
+**When** the handler checks content negotiation
+**Then** the response is 415 Unsupported Media Type
+
+### 10.8. Correlation ID Propagation
+
+**Given** a valid request with an `X-Correlation-ID` header
+**When** the handler publishes the `JobCreated` event
+**Then** the event's `correlationId` field matches the header value
+
+**Given** a valid request without an `X-Correlation-ID` header
+**When** the handler publishes the `JobCreated` event
+**Then** the event's `correlationId` field equals the `jobId`
+
+## 11. Cross-References
+
+| Document                     | Relationship                              |
+| ---------------------------- | ----------------------------------------- |
+| `specs/system.md`            | Defines endpoints (§6.1, §9), workflow    |
+|                              | (§3), and constraints (§4)                |
+| `specs/constitution.md`      | Governance rules for async, DI, logging,  |
+|                              | and code standards (§5)                   |
+| `specs/events/job-created.md`| Event schema and parameters published     |
+|                              | by these endpoints                        |
+| `specs/api/jobs-service.spec.md` | Jobs Service contract consumed by     |
+|                              | these handlers for job creation           |
+| `specs/api/job-status.spec.md`   | Status API that reads job state       |
+|                              | created by these handlers                 |
