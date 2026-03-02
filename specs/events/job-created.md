@@ -28,7 +28,8 @@ operation the worker must execute.
 | Source          | The Operation API endpoint that handled the request|
 |                | (e.g., `/api/files/move`, `/api/files/upload`)     |
 | Data Version   | `1.0`                                              |
-| Producer       | Operation API handlers (Azure Functions — HTTP)    |
+| Producer       | Operation API handlers (ASP.NET Web API +          |
+|                | FastEndpoints)                                     |
 | Consumer(s)    | Worker Functions (Azure Functions — EventGrid      |
 |                | trigger)                                           |
 

@@ -183,7 +183,7 @@ Operation handlers MUST NOT execute the file operation directly.
 | `/api/files/move`       | POST   | `move`     |
 | `/api/files/create`     | POST   | `create`   |
 | `/api/files/upload`     | POST   | `upload`   |
-| `/api/files/delete`     | DELETE | `delete`   |
+| `/api/files/delete`     | POST   | `delete`   |
 
 ### 6.2. Jobs Service (Shared C# Library — NuGet Package)
 
@@ -321,7 +321,7 @@ Detailed contracts are defined in feature specifications under
 | `/api/files/move`       | POST   | Move a file or folder         | 202 Accepted |
 | `/api/files/create`     | POST   | Create a new file             | 202 Accepted |
 | `/api/files/upload`     | POST   | Upload a file                 | 202 Accepted |
-| `/api/files/delete`     | DELETE | Delete a file or folder       | 202 Accepted |
+| `/api/files/delete`     | POST   | Delete a file or folder       | 202 Accepted |
 
 ### Status Endpoint
 
@@ -341,6 +341,8 @@ amendment.
 - Job queuing and prioritization.
 - Multi-tenant isolation.
 - Horizontal scaling beyond consumption-plan defaults.
+- API-layer request deduplication (each valid request creates a
+  new job; duplicate detection is the worker layer's responsibility).
 
 ## 11. Governing References
 
