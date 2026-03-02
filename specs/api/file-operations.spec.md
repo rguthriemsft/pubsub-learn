@@ -18,6 +18,16 @@ These endpoints form the system's command surface. They initiate
 asynchronous work but MUST NOT execute file operations directly
 (system.md §4.1, §6.1).
 
+## Clarifications
+
+### Session 2026-03-02
+
+- Q: Should the spec define a rate-limiting requirement for the Operation API endpoints? → A: Define as a non-functional requirement; defer enforcement to infrastructure spec.
+- Q: Should the handler attempt to clean up the Redis job record when Event Grid publish fails? → A: Yes, attempt best-effort Redis delete on publish failure; log if delete also fails.
+- Q: Should the Delete endpoint use `DELETE` or `POST` HTTP method? → A: Change to `POST /api/files/delete` for consistency with all other operation endpoints and universal request body support.
+- Q: How should acceptance criteria be verified — automated tests, manual, or deferred? → A: Each acceptance criterion MUST be verified by an automated test (contract or integration). Manual testing is supplementary only.
+- Q: Should the API layer deduplicate concurrent identical requests? → A: No. The API layer creates a new job for every valid request. Deduplication is the worker layer's responsibility via idempotency keys.
+
 ## 2. Responsibilities
 
 The File Operations API layer is responsible for:
@@ -151,7 +161,7 @@ Same structure as §4.1 with `"jobType": "upload"`.
 
 | Attribute   | Value                                 |
 | ----------- | ------------------------------------- |
-| Endpoint    | `DELETE /api/files/delete`            |
+| Endpoint    | `POST /api/files/delete`              |
 | `jobType`   | `delete`                              |
 | Description | Delete a file or folder at a given path |
 
@@ -272,13 +282,16 @@ matches system.md §3 steps 2–6 and §6.1.
 If the `JobCreated` event fails to publish after the job is created
 in Redis, the handler MUST:
 
-1. Log the failure with the job ID and error details.
-2. Return 500 Internal Server Error to the caller.
+1. Log the publish failure with the job ID and error details.
+2. Attempt a best-effort delete of the job record from Redis via
+   the Jobs Service. If the delete also fails, log the secondary
+   failure at Error level but do not throw.
+3. Return 500 Internal Server Error to the caller.
 
-The job record remains in Redis with state `Submitted`. Because no
-Worker will receive the event, the job will be orphaned until the
-Redis TTL expires (system.md §7.4). Orphaned job detection is out
-of scope for this specification (system.md §10).
+The intent is that a 500 response leaves no observable side effect.
+If the Redis delete succeeds, no orphaned job exists. If the delete
+fails, the job remains in Redis with state `Submitted` and will
+expire via TTL (system.md §7.4).
 
 ### 6.2. Correlation ID
 
@@ -371,6 +384,16 @@ creates a new job with a unique job ID. If the Portal SPA submits
 the same operation twice, two separate jobs are created. Duplicate
 detection at the API layer is out of scope (system.md §10).
 
+### 8.5. Rate Limiting
+
+The Operation API endpoints MUST be protected by rate limiting to
+prevent unbounded job creation from flooding Redis and Event Grid.
+Specific limits (requests per second, per-client vs global) and
+enforcement mechanism (e.g., Azure API Management throttling policy,
+Functions host-level limits) are deferred to the infrastructure
+specification (system.md §6.6). The API layer itself does not
+implement rate-limiting middleware.
+
 ## 9. Constraints
 
 - Handlers MUST NOT execute file operations directly (§2,
@@ -385,8 +408,16 @@ detection at the API layer is out of scope (system.md §10).
   (constitution §6.5).
 - Magic strings and numbers are prohibited — use constants
   (constitution §6.5).
+- The API layer MUST NOT perform request deduplication. Each valid
+  request creates a new job. Duplicate detection is the
+  responsibility of the worker layer via idempotency keys
+  (system.md §4.5).
 
 ## 10. Acceptance Scenarios
+
+Every scenario below MUST be verified by at least one automated test
+(contract test or integration test). Manual testing MAY supplement
+automated coverage but MUST NOT be the sole verification method.
 
 ### 10.1. Successful Job Creation
 
@@ -432,9 +463,10 @@ detection at the API layer is out of scope (system.md §10).
 
 **Given** a valid request body and a job created in Redis
 **When** the Event Grid publish operation fails
-**Then** the response is 500 Internal Server Error
-**And** the job remains in Redis with state `Submitted`
-**And** the failure is logged at Error level with the job ID
+**Then** the failure is logged at Error level with the job ID
+**And** the handler attempts a best-effort delete of the job from Redis
+**And** the response is 500 Internal Server Error
+**And** no observable side effect persists (job removed from Redis)
 
 ### 10.7. Unsupported Content Type
 

@@ -41,7 +41,7 @@ Operation APIs (HTTP)
   POST /api/folders/move
   POST /api/files/create
   POST /api/files/upload
-  DELETE /api/files/delete
+  POST /api/files/delete
         │
         ├── Validate request
         ├── Jobs Service → Create job in Redis
