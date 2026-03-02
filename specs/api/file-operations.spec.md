@@ -57,7 +57,6 @@ The File Operations API layer MUST NOT:
 | DI         | Built-in DI framework           | constitution §6.2|
 | Jobs       | Jobs Service (NuGet package)    | system.md §6.2   |
 | Messaging  | Azure Event Grid (Custom Topic) | system.md §5     |
-| Hosting    | Azure Functions (HTTP trigger)  | system.md §5     |
 
 ## 4. Endpoint Contracts
 
@@ -201,10 +200,10 @@ Returned when the job is created successfully.
 
 | Field       | Type   | Always Present | Description                       |
 | ----------- | ------ | -------------- | --------------------------------- |
-| `jobId`     | string | MUST           | GUID assigned by the Jobs Service |
+| `jobId`     | string | MUST           | GUID v4 assigned by the Jobs Service. Lowercase, dashed format: `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` (36 characters). |
 | `jobType`   | string | MUST           | One of the four operation types   |
 | `status`    | string | MUST           | Always `Submitted` at this point  |
-| `statusUrl` | string | MUST           | Relative URL to poll for status   |
+| `statusUrl` | string | MUST           | Relative URL to poll for status. Constructed using the template `/api/jobs/{jobId}/status` where `{jobId}` is substituted with the literal `jobId` value. No URL encoding is required (GUID characters are URL-safe). MUST NOT be an absolute URL. |
 
 ### 5.2. Validation Error Response (400 Bad Request)
 
@@ -336,6 +335,59 @@ Empty bodies MUST NOT reach the field validation step.
 - Requests with unsupported HTTP methods MUST return
   405 Method Not Allowed (§5.5).
 
+### 5.9. Response Headers
+
+The following HTTP response headers MUST be included per response
+type. Headers not listed here MUST NOT be relied upon by consumers.
+
+| Status Code | Required Headers                                               |
+| ----------- | -------------------------------------------------------------- |
+| 202         | `Content-Type: application/json`                               |
+| 400         | `Content-Type: application/json`                               |
+| 405         | `Content-Type: application/json`, `Allow: POST`                |
+| 415         | `Content-Type: application/json`                               |
+| 500         | `Content-Type: application/json`                               |
+
+- The 202 response does NOT include a `Location` header. The
+  `statusUrl` field in the response body serves this purpose.
+- Error responses (400, 405, 415, 500) SHOULD include
+  `Cache-Control: no-store` to prevent caching of error responses.
+- No `X-Powered-By` or server-identification headers SHOULD be
+  emitted (security best practice).
+
+### 5.10. Consumed Request Headers
+
+The following HTTP request headers are inspected by the operation
+endpoint handlers. Headers not listed here are ignored.
+
+| Header             | Required | Purpose                                        | Reference |
+| ------------------ | -------- | ---------------------------------------------- | --------- |
+| `Content-Type`     | MUST     | MUST be `application/json`. Rejected otherwise with 415. | §5.4, §5.8 |
+| `X-Correlation-ID` | MAY      | If present and non-empty, used as the `correlationId` in the `JobCreated` event. If absent, `jobId` is used instead. | §6.2 |
+| `Content-Length`    | MAY      | Used implicitly to detect empty request bodies (§5.7). Not validated directly; the framework handles body presence detection. | §5.7 |
+| `Accept`           | —        | Not inspected. All responses are `application/json` regardless of the `Accept` header value. | §5.8 |
+
+### 5.11. Maximum Request Body Size
+
+The maximum request body size is governed by the Kestrel server
+default of approximately 28.6 MB (`MaxRequestBodySize` =
+30,000,000 bytes). No additional application-level limit is
+enforced for this learning project.
+
+This default is sufficient given that:
+
+- `move` and `delete` payloads are small fixed-structure JSON.
+- `upload` payloads contain only a path and blob reference (not
+  the file content itself).
+- `create` payloads may include a `content` field with no
+  application-level maximum (§7.4), but the Kestrel default
+  provides an upper bound.
+
+If a stricter limit is needed in the future, it SHOULD be enforced
+via `KestrelServerOptions.Limits.MaxRequestBodySize` in the host
+configuration or via an infrastructure-level policy (e.g., Azure
+API Management), not in application handler code.
+
 ## 6. Handler Workflow
 
 Every operation endpoint handler follows the same sequence. This
@@ -433,12 +485,14 @@ is enforced at the API layer for this learning project.
 
 ### 8.1. Performance
 
-- Endpoint handlers MUST complete within the Azure Functions
-  HTTP trigger timeout (230 seconds default, but handlers should
-  target sub-second response times for the expected workload).
-- The handler workflow (validate → create job → publish event →
-  respond) involves two I/O operations (Redis write, Event Grid
-  publish). Both MUST use async/await (constitution §6.1).
+- Endpoint handlers SHOULD target sub-second response times for
+  the expected workload. The handler workflow involves only two
+  I/O operations (Redis write, Event Grid publish), both of which
+  are low-latency at learning-project scale.
+- Both I/O operations MUST use async/await (constitution §6.1).
+- Request timeout is governed by the ASP.NET/Kestrel hosting
+  configuration; no custom timeout is specified for this learning
+  project.
 
 ### 8.2. Observability
 
