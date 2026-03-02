@@ -30,7 +30,7 @@ upload file, delete file) produces a `JobCreated` event. The
 | Data Version   | `1.0`                                              |
 | Producer       | Operation API handlers (Azure Functions — HTTP)    |
 | Consumer(s)    | Worker Functions (Azure Functions — EventGrid      |
-|                | trigger / Durable Functions)                       |
+|                | trigger)                                           |
 
 ## 3. Trigger Condition
 

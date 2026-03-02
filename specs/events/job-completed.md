@@ -25,9 +25,8 @@ This event is the terminal success state for any job in the system.
 | Source          | The Worker Function that executed the operation     |
 | Data Version   | `1.0`                                              |
 | Producer       | Worker Functions (Azure Functions — EventGrid      |
-|                | trigger / Durable Functions)                       |
-| Consumer(s)    | Status API (cache invalidation), Portal SPA        |
-|                | (via polling), audit/logging systems               |
+|                | trigger)                                           |
+| Consumer(s)    | (no active consumer — see system.md §8)            |
 
 ## 3. Trigger Condition
 

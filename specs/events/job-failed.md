@@ -27,9 +27,8 @@ error information to support diagnostics and user-facing messaging.
 | Source          | The Worker Function that attempted the operation    |
 | Data Version   | `1.0`                                              |
 | Producer       | Worker Functions (Azure Functions — EventGrid      |
-|                | trigger / Durable Functions)                       |
-| Consumer(s)    | Status API (cache invalidation), Portal SPA        |
-|                | (via polling), audit/logging systems               |
+|                | trigger)                                           |
+| Consumer(s)    | (no active consumer — see system.md §8)            |
 
 ## 3. Trigger Condition
 

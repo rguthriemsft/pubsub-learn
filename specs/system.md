@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-02-28
+**Last Updated**: 2026-03-01
 **Governs**: All feature, event, and infrastructure specifications
 
 ---
@@ -27,13 +27,15 @@ event-first development using AI-assisted engineering workflows.
 |                    | monitors job progress.                                |
 | Operation APIs     | HTTP endpoints — one per file operation — that        |
 |                    | validate requests, create jobs, and publish events.   |
-| Jobs Service       | Internal service used by Operation APIs to create     |
-|                    | and manage job records in Redis.                      |
+| Jobs Service       | Shared C# library used by Operation APIs and Worker   |
+|                    | Functions to create, read, and update job records     |
+|                    | in Redis.                                             |
 | Event Grid         | Message broker that routes operation events from      |
 |                    | API handlers to worker functions.                     |
-| Worker Functions   | Event-triggered Azure Functions (or Durable           |
-|                    | Functions) that execute the actual file operation      |
-|                    | and update job status on completion.                  |
+| Worker Functions   | Event-triggered Azure Functions that execute the      |
+|                    | actual file operation and update job status on        |
+|                    | completion. Durable Functions MAY be used for         |
+|                    | multi-step operations requiring orchestration.        |
 | Status API         | HTTP endpoint that exposes current job status from    |
 |                    | Redis.                                                |
 | Redis Cache        | In-memory store for job state, optimized for fast     |
@@ -54,20 +56,23 @@ event-first development using AI-assisted engineering workflows.
    Jobs Service assigns a job ID (GUID) and writes initial
    state (Submitted) to Redis.
 5. Handler publishes a JobCreated event to Event Grid
-   containing the job ID, operation type, and parameters.
+   containing the job ID, `jobType`, and parameters.
 6. Handler returns 202 Accepted with the job ID.
 7. Event Grid delivers the JobCreated event to the
    appropriate Worker Function.
-8. Worker Function updates job state to Processing in Redis.
+8. Worker Function calls the Jobs Service to update job
+   state to Processing in Redis.
 9. Worker Function publishes a JobStarted event.
 10. Worker Function executes the file operation.
 11. On success:
     a. Worker persists the result to SQL.
-    b. Worker updates job state to Completed in Redis.
+    b. Worker calls the Jobs Service to update job state
+       to Completed in Redis.
     c. Worker publishes a JobCompleted event.
 12. On failure:
     a. Worker records the error in SQL.
-    b. Worker updates job state to Failed in Redis.
+    b. Worker calls the Jobs Service to update job state
+       to Failed in Redis.
     c. Worker publishes a JobFailed event.
 13. Portal User polls the Status API for job progress.
 14. Status API reads current state from Redis and returns it.
@@ -139,10 +144,11 @@ contracts.
 | ---------------- | ----------------------------------- | --------------------------------- |
 | Frontend         | React SPA                           | Interactive portal UI             |
 | Operation APIs   | ASP.NET Web API + FastEndpoints     | Structured endpoints, minimal API |
-| Jobs Service     | Shared C# service (in-process)      | Internal job lifecycle management |
+| Jobs Service     | Shared C# library (NuGet package)   | Job lifecycle management for API  |
+|                  |                                     | and Worker layers                 |
 | Messaging        | Azure Event Grid (Custom Topic)     | Native Azure event routing        |
 | Worker Functions | Azure Functions (EventGrid trigger) | Event-driven serverless compute   |
-|                  | or Durable Functions                | For multi-step orchestrations     |
+| Orchestration    | Durable Functions (optional)        | Multi-step operations only        |
 | Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
 | Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
 | Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
@@ -175,35 +181,42 @@ Operation handlers MUST NOT execute the file operation directly.
 | `/api/files/upload`     | POST   | `upload-file`  |
 | `/api/files/delete`     | DELETE | `delete-file`  |
 
-### 6.2. Jobs Service (Internal — Shared C# Service)
+### 6.2. Jobs Service (Shared C# Library — NuGet Package)
 
-- Registered via dependency injection; consumed by Operation API
-  handlers.
+- Packaged as a shared library consumed by both the Operation API
+  project and the Worker Functions project via dependency injection.
 - Creates a job record in Redis with state `Submitted`, a unique
-  job ID (GUID), operation type, timestamps, and parameters.
-- Provides methods to read and update job state.
+  job ID (GUID), `jobType`, timestamps, and parameters.
+- Provides methods to read and update job state (state transitions,
+  timestamp updates).
 - MUST NOT publish events or execute file operations.
+- Because the API and Worker layers are independently deployable
+  (§4.6), the Jobs Service is distributed as a shared NuGet package,
+  not an in-process-only dependency.
 
-### 6.3. Worker Functions (Azure Functions — EventGrid Trigger / Durable Functions)
+### 6.3. Worker Functions (Azure Functions — EventGrid Trigger)
 
 - Subscribe to `JobCreated` events.
 - Route to the appropriate operation handler based on `jobType`.
-- Update job state to `Processing` in Redis via the Jobs Service.
+- Call the Jobs Service to update job state to `Processing` in Redis.
 - Publish a `JobStarted` event to signal processing has begun.
 - Execute the file operation (move, create, upload, delete).
-- On success: persist result to SQL, update Redis state to
-  `Completed`, publish `JobCompleted` event.
-- On failure: record error in SQL, update Redis state to `Failed`,
-  publish `JobFailed` event.
+- On success: persist result to SQL, call the Jobs Service to update
+  Redis state to `Completed`, publish `JobCompleted` event.
+- On failure: record error in SQL, call the Jobs Service to update
+  Redis state to `Failed`, publish `JobFailed` event.
 - MUST be idempotent using `id` for duplicate detection.
-- Durable Functions MAY be used for multi-step operations that
-  benefit from orchestration (e.g., move folder with many files).
+- Azure Functions with EventGrid trigger is the baseline. Durable
+  Functions MAY be used for multi-step operations that benefit from
+  orchestration (e.g., `move-folder` with many files). A feature
+  specification MUST document the justification when Durable
+  Functions are chosen.
 
 ### 6.4. Status API (ASP.NET Web API — FastEndpoints)
 
 - Accepts job status requests (GET by job ID).
 - Reads current state from Redis via the Jobs Service.
-- Returns job status, including state, timestamps, and operation type.
+- Returns job status, including state, timestamps, and `jobType`.
 - MUST NOT write to Redis or SQL.
 
 ### 6.5. Portal SPA (React)
@@ -273,10 +286,20 @@ are defined in individual event specifications under `specs/events/`.
 
 | Event Name     | Producer        | Consumer(s)      | Trigger                       |
 | -------------- | --------------- | ---------------- | ----------------------------- |
-| `JobCreated`   | Operation APIs  | Worker Functions | Job created for any operation |
-| `JobStarted`   | Worker Function | Status API, Portal SPA, audit/logging | Worker began executing job    |
-| `JobCompleted` | Worker Function | Status API, Portal SPA, audit/logging | File operation succeeded      |
-| `JobFailed`    | Worker Function | Status API, Portal SPA, audit/logging | File operation failed         |
+| `JobCreated`   | Operation APIs  | Worker Functions              | Job created for any operation |
+| `JobStarted`   | Worker Function | (no active consumer — see note)| Worker began executing job    |
+| `JobCompleted` | Worker Function | (no active consumer — see note)| File operation succeeded      |
+| `JobFailed`    | Worker Function | (no active consumer — see note)| File operation failed         |
+
+**Note on event consumers**: `JobStarted`, `JobCompleted`, and
+`JobFailed` events are published by Worker Functions but have no
+active subscribers in the current system design. Status API reads
+job state from Redis (updated by Workers via the Jobs Service) and
+does not subscribe to events. Portal SPA polls the Status API. These
+events exist to support future consumers (e.g., audit logging,
+notification services, analytics) and to maintain a complete event
+record on the Event Grid topic. Feature specifications MAY define
+consumers for these events via specification amendment.
 
 Events MUST conform to the Event Grid event schema with required
 metadata fields: `id`, `eventType`, `subject`, `eventTime`, and

@@ -14,9 +14,9 @@ The `JobStarted` event signals that a Worker Function has received a
 This event represents a fact — the job record in Redis has
 transitioned from state `Submitted` to state `Processing`.
 
-Publishing this event enables the Status API and Portal SPA to show
-real-time progress feedback, distinguishing between jobs that are
-queued (Submitted) and jobs that are actively running (Processing).
+Publishing this event provides an auditable record of job state
+transitions and enables future subscribers to react to processing
+milestones.
 
 ## 2. Event Identity
 
@@ -28,9 +28,8 @@ queued (Submitted) and jobs that are actively running (Processing).
 |                | operation                                          |
 | Data Version   | `1.0`                                              |
 | Producer       | Worker Functions (Azure Functions — EventGrid      |
-|                | trigger / Durable Functions)                       |
-| Consumer(s)    | Status API (cache invalidation), Portal SPA        |
-|                | (via polling), audit/logging systems               |
+|                | trigger)                                           |
+| Consumer(s)    | (no active consumer — see system.md §8)            |
 
 ## 3. Trigger Condition
 

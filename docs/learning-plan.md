@@ -371,9 +371,9 @@ specs/events/job-failed.md
 | Event | Producer | Consumer(s) | Trigger |
 | ----- | -------- | ----------- | ------- |
 | `JobCreated` | Operation API handlers | Worker Functions | Job created in Redis with state `Submitted` |
-| `JobStarted` | Worker Functions | Status API, Portal SPA, audit/logging | Worker began executing job |
-| `JobCompleted` | Worker Functions | Status API, Portal SPA, audit/logging | File operation succeeded, result persisted to SQL |
-| `JobFailed` | Worker Functions | Status API, Portal SPA, audit/logging | File operation encountered unrecoverable error |
+| `JobStarted` | Worker Functions | (no active consumer) | Worker began executing job |
+| `JobCompleted` | Worker Functions | (no active consumer) | File operation succeeded, result persisted to SQL |
+| `JobFailed` | Worker Functions | (no active consumer) | File operation encountered unrecoverable error |
 
 Each event uses the Azure Event Grid event schema with required metadata
 fields: `id`, `eventType`, `subject`, `eventTime`, and `dataVersion`
