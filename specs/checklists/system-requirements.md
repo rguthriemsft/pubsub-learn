@@ -11,7 +11,7 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 — Are request/response payload shapes defined or explicitly deferred for all six API endpoints? [Completeness, Spec §9]
+- [ ] CHK001 — Are request/response payload shapes defined or explicitly deferred for all five API endpoints? [Completeness, Spec §9]
 - [ ] CHK002 — Are error response status codes (400, 404, 500) specified alongside success codes in the API Surface Summary? [Completeness, Spec §9]
 - [x] CHK003 — Is the mechanism for Worker Functions accessing Redis defined — direct client or via Jobs Service? [Completeness, Spec §3 step 8 vs §6.3] *(Resolved: Workers use Jobs Service — system.md §3, §6.2, §6.3 updated)*
 - [ ] CHK004 — Is the mechanism for Worker Functions writing to SQL defined — direct access or through a service abstraction? [Completeness, Spec §3 steps 11a/12a]
@@ -46,7 +46,7 @@
 - [ ] CHK024 — Can the constraint "All communication between the API layer and the processing layer MUST occur through Event Grid" (§4.1) be objectively verified in code review or testing? [Measurability, Spec §4.1]
 - [ ] CHK025 — Are "key operations" that "MUST record duration metrics" (§7.1) enumerated or defined with measurable selection criteria? [Measurability, Spec §7.1]
 - [ ] CHK026 — Is "sufficient context for diagnosis" (§7.1) defined with measurable criteria for what constitutes sufficient logging? [Measurability, Spec §7.1]
-- [ ] CHK027 — Are acceptance criteria defined for what constitutes a successful file operation for each of the five operation types? [Measurability, Gap]
+- [ ] CHK027 — Are acceptance criteria defined for what constitutes a successful file operation for each of the four operation types? [Measurability, Gap]
 
 ## Scenario Coverage
 
@@ -63,7 +63,7 @@
 - [ ] CHK035 — Is the behavior specified when Redis TTL expires before the Portal polls for a completed job's status? [Edge Case, Spec §7.4]
 - [ ] CHK036 — Is the behavior specified when a `JobCreated` event is delivered but the Worker cannot find job state in Redis? [Edge Case, Gap]
 - [ ] CHK037 — Is the behavior specified for file operations targeting non-existent paths or files? [Edge Case, Gap]
-- [ ] CHK038 — Is the maximum payload size for `upload-file` operations defined? [Edge Case, Gap]
+- [ ] CHK038 — Is the maximum payload size for `upload` operations defined? [Edge Case, Gap]
 
 ## Non-Functional Requirements
 
@@ -82,10 +82,10 @@
 
 ## Cross-Reference Accuracy
 
-- [ ] CHK048 — Does the Event Catalog (§8) list the same required metadata fields as Constitution §3.7? [Cross-Reference, Spec §8 vs Constitution §3.7]
-- [ ] CHK049 — Do the architectural constraints (§4) align with all corresponding Constitution rules (§3.1–§3.6, §5.1–§5.5)? [Cross-Reference, Spec §4 vs Constitution §3, §5]
-- [ ] CHK050 — Does the technology stack (§5) comply with the Constitution's SKU baseline table (Constitution §6.2)? [Cross-Reference, Spec §5 vs Constitution §6.2]
-- [ ] CHK051 — Does the repository structure implied by §11 Governing References match the Constitution's required layout (Constitution §8)? [Cross-Reference, Spec §11 vs Constitution §8]
+- [ ] CHK048 — Does the Event Catalog (§8) list the same required metadata fields as Constitution §4.7? [Cross-Reference, Spec §8 vs Constitution §4.7]
+- [ ] CHK049 — Do the architectural constraints (§4) align with all corresponding Constitution rules (§4.1–§4.6, §6.1–§6.5)? [Cross-Reference, Spec §4 vs Constitution §4, §6]
+- [ ] CHK050 — Does the technology stack (§5) comply with the Constitution's SKU baseline table (Constitution §7.2)? [Cross-Reference, Spec §5 vs Constitution §7.2]
+- [ ] CHK051 — Does the repository structure implied by §11 Governing References match the Constitution's required layout (Constitution §9)? [Cross-Reference, Spec §11 vs Constitution §9]
 
 ## Notes
 

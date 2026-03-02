@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-03-01
-**Last Updated**: 2026-03-01
+**Last Updated**: 2026-03-02
 **Governing Specs**: `specs/system.md`, `specs/constitution.md`
 
 ---
@@ -80,7 +80,7 @@ carries the domain-specific payload.
 ```json
 {
   "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "jobType": "move-file",
+  "jobType": "move",
   "source": "/api/files/move",
   "startedAt": "2026-03-01T10:15:02.000Z",
   "workerInstance": "worker-func-01",
@@ -94,8 +94,7 @@ carries the domain-specific payload.
 |                  |        |          | `jobId` from the originating `JobCreated`      |
 |                  |        |          | event.                                         |
 | `jobType`        | string | MUST     | The file operation being executed. One of:     |
-|                  |        |          | `move-file`, `move-folder`, `create-file`,     |
-|                  |        |          | `upload-file`, `delete-file`.                  |
+|                  |        |          | `move`, `create`, `upload`, `delete`.          |
 | `source`         | string | MUST     | The API endpoint that originated the job.      |
 | `startedAt`      | string | MUST     | ISO 8601 UTC timestamp of when the worker      |
 |                  |        |          | began processing.                              |
@@ -182,7 +181,7 @@ Any consumer subscribing to `JobStarted` MUST:
   "dataVersion": "1.0",
   "data": {
     "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "jobType": "move-file",
+    "jobType": "move",
     "source": "/api/files/move",
     "startedAt": "2026-03-01T10:15:02.000Z",
     "workerInstance": "worker-func-01",

@@ -2,14 +2,14 @@
 
 **Status**: Draft
 **Created**: 2026-03-01
-**Last Updated**: 2026-03-01
+**Last Updated**: 2026-03-02
 **Governing Specs**: `specs/system.md`, `specs/constitution.md`
 
 ---
 
 ## 1. Overview
 
-The File Operations API provides five dedicated HTTP endpoints — one
+The File Operations API provides four dedicated HTTP endpoints — one
 per file operation — that accept user requests, validate input,
 create jobs via the Jobs Service, publish `JobCreated` events to
 Event Grid, and return a job ID for status polling.
@@ -44,7 +44,7 @@ The File Operations API layer MUST NOT:
 | ---------- | ------------------------------- | ---------------- |
 | Framework  | ASP.NET Web API + FastEndpoints | system.md §5     |
 | Language   | C# / .NET 10                    | system.md §5     |
-| DI         | Built-in DI framework           | constitution §5.2|
+| DI         | Built-in DI framework           | constitution §6.2|
 | Jobs       | Jobs Service (NuGet package)    | system.md §6.2   |
 | Messaging  | Azure Event Grid (Custom Topic) | system.md §5     |
 | Hosting    | Azure Functions (HTTP trigger)  | system.md §5     |
@@ -55,13 +55,13 @@ All endpoints are hosted under the `/api` path prefix. Each endpoint
 maps to exactly one `jobType`. Every endpoint follows the same
 handler pattern defined in system.md §6.1.
 
-### 4.1. Move File
+### 4.1. Move
 
-| Attribute   | Value                        |
-| ----------- | ---------------------------- |
-| Endpoint    | `POST /api/files/move`       |
-| `jobType`   | `move-file`                  |
-| Description | Move a file to a new location|
+| Attribute   | Value                              |
+| ----------- | ---------------------------------- |
+| Endpoint    | `POST /api/files/move`             |
+| `jobType`   | `move`                             |
+| Description | Move a file or folder to a new location |
 
 #### Request Body
 
@@ -88,45 +88,18 @@ Content-Type: application/json
 ```json
 {
   "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "jobType": "move-file",
+  "jobType": "move",
   "status": "Submitted",
   "statusUrl": "/api/jobs/3fa85f64-5717-4562-b3fc-2c963f66afa6/status"
 }
 ```
 
-### 4.2. Move Folder
-
-| Attribute   | Value                          |
-| ----------- | ------------------------------ |
-| Endpoint    | `POST /api/folders/move`       |
-| `jobType`   | `move-folder`                  |
-| Description | Move a folder to a new location|
-
-#### Request Body
-
-```json
-{
-  "sourcePath": "/documents/reports",
-  "destinationPath": "/archive/2026/reports"
-}
-```
-
-| Field             | Type   | Required | Constraints                      |
-| ----------------- | ------ | -------- | -------------------------------- |
-| `sourcePath`      | string | MUST     | Non-empty. Valid path format.    |
-|                   |        |          | MUST NOT equal `destinationPath`.|
-| `destinationPath` | string | MUST     | Non-empty. Valid path format.    |
-
-#### Success Response
-
-Same structure as §4.1 with `"jobType": "move-folder"`.
-
-### 4.3. Create File
+### 4.2. Create
 
 | Attribute   | Value                              |
 | ----------- | ---------------------------------- |
 | Endpoint    | `POST /api/files/create`           |
-| `jobType`   | `create-file`                      |
+| `jobType`   | `create`                           |
 | Description | Create a new file with content     |
 
 #### Request Body
@@ -145,14 +118,14 @@ Same structure as §4.1 with `"jobType": "move-folder"`.
 
 #### Success Response
 
-Same structure as §4.1 with `"jobType": "create-file"`.
+Same structure as §4.1 with `"jobType": "create"`.
 
-### 4.4. Upload File
+### 4.3. Upload
 
 | Attribute   | Value                                |
 | ----------- | ------------------------------------ |
 | Endpoint    | `POST /api/files/upload`             |
-| `jobType`   | `upload-file`                        |
+| `jobType`   | `upload`                             |
 | Description | Upload a file to a target location   |
 
 #### Request Body
@@ -172,15 +145,15 @@ Same structure as §4.1 with `"jobType": "create-file"`.
 
 #### Success Response
 
-Same structure as §4.1 with `"jobType": "upload-file"`.
+Same structure as §4.1 with `"jobType": "upload"`.
 
-### 4.5. Delete File
+### 4.4. Delete
 
-| Attribute   | Value                          |
-| ----------- | ------------------------------ |
-| Endpoint    | `DELETE /api/files/delete`     |
-| `jobType`   | `delete-file`                  |
-| Description | Delete a file at a given path  |
+| Attribute   | Value                                 |
+| ----------- | ------------------------------------- |
+| Endpoint    | `DELETE /api/files/delete`            |
+| `jobType`   | `delete`                              |
+| Description | Delete a file or folder at a given path |
 
 #### Request Body
 
@@ -196,11 +169,11 @@ Same structure as §4.1 with `"jobType": "upload-file"`.
 
 #### Success Response
 
-Same structure as §4.1 with `"jobType": "delete-file"`.
+Same structure as §4.1 with `"jobType": "delete"`.
 
 ## 5. Common Response Contracts
 
-All five endpoints share the same response structures for success
+All four endpoints share the same response structures for success
 and error cases.
 
 ### 5.1. Success Response (202 Accepted)
@@ -219,7 +192,7 @@ Returned when the job is created successfully.
 | Field       | Type   | Always Present | Description                       |
 | ----------- | ------ | -------------- | --------------------------------- |
 | `jobId`     | string | MUST           | GUID assigned by the Jobs Service |
-| `jobType`   | string | MUST           | One of the five operation types   |
+| `jobType`   | string | MUST           | One of the four operation types   |
 | `status`    | string | MUST           | Always `Submitted` at this point  |
 | `statusUrl` | string | MUST           | Relative URL to poll for status   |
 
@@ -264,7 +237,7 @@ Returned when an unrecoverable error occurs during job creation
 
 Error details MUST NOT be exposed to the caller (system.md §7.2).
 The error MUST be logged via `ILogger` with sufficient context for
-diagnosis (constitution §5.4.4).
+diagnosis (constitution §6.4.4).
 
 ### 5.4. Content Negotiation
 
@@ -328,7 +301,7 @@ validated against these rules:
 | Allowed characters       | Alphanumeric, `/`, `-`, `_`, `.`, spaces    |
 | Path traversal           | MUST NOT contain `..` or start with `../`   |
 | Leading slash            | MUST start with `/`                         |
-| Trailing slash           | MUST NOT end with `/` (files only)          |
+| Trailing slash           | MUST NOT end with `/`                       |
 | Reserved names           | MUST NOT match OS-reserved names (e.g.,     |
 |                          | `CON`, `NUL`, `PRN` on Windows)             |
 
@@ -337,11 +310,11 @@ identifying the invalid field and the violated rule.
 
 ### 7.2. Source/Destination Equality
 
-For `move-file` and `move-folder`, `sourcePath` MUST NOT equal
+For `move`, `sourcePath` MUST NOT equal
 `destinationPath` (case-insensitive comparison). Violation returns
 400 Bad Request.
 
-### 7.3. Blob Reference Validation (upload-file)
+### 7.3. Blob Reference Validation (upload)
 
 The `blobReference` field MUST:
 
@@ -353,7 +326,7 @@ Existence validation of the referenced blob is NOT performed at
 the API layer. The Worker Function validates blob existence at
 processing time.
 
-### 7.4. Content Field (create-file)
+### 7.4. Content Field (create)
 
 The `content` field is optional. When omitted, the Jobs Service
 records an empty string as the default. No maximum content length
@@ -368,7 +341,7 @@ is enforced at the API layer for this learning project.
   target sub-second response times for the expected workload).
 - The handler workflow (validate → create job → publish event →
   respond) involves two I/O operations (Redis write, Event Grid
-  publish). Both MUST use async/await (constitution §5.1).
+  publish). Both MUST use async/await (constitution §6.1).
 
 ### 8.2. Observability
 
@@ -379,7 +352,7 @@ is enforced at the API layer for this learning project.
 - Event Grid publish failures MUST be logged at Error level with
   the job ID and exception details.
 - All log entries MUST use structured logging via `ILogger` with
-  semantic message templates (constitution §5.4.1).
+  semantic message templates (constitution §6.4.1).
 
 ### 8.3. Security
 
@@ -389,7 +362,7 @@ is enforced at the API layer for this learning project.
 - CORS MUST restrict origins to the Portal SPA domain
   (system.md §7.3).
 - Connection strings and secrets MUST NOT appear in source code
-  (constitution §5.5, system.md §7.3).
+  (constitution §6.5, system.md §7.3).
 
 ### 8.4. Idempotency
 
@@ -406,12 +379,12 @@ detection at the API layer is out of scope (system.md §10).
   (system.md §4.2).
 - Handlers MUST use the Jobs Service for all Redis interactions
   (system.md §6.2).
-- All I/O MUST be async (constitution §5.1).
-- Nullable reference types MUST be enabled (constitution §5.5).
+- All I/O MUST be async (constitution §6.1).
+- Nullable reference types MUST be enabled (constitution §6.5).
 - All public API surfaces MUST include XML documentation comments
-  (constitution §5.5).
+  (constitution §6.5).
 - Magic strings and numbers are prohibited — use constants
-  (constitution §5.5).
+  (constitution §6.5).
 
 ## 10. Acceptance Scenarios
 
@@ -441,7 +414,7 @@ detection at the API layer is out of scope (system.md §10).
 
 ### 10.4. Validation Failure — Source Equals Destination
 
-**Given** a `move-file` request where `sourcePath` equals
+**Given** a `move` request where `sourcePath` equals
 `destinationPath` (case-insensitive)
 **When** the handler validates the request
 **Then** the response is 400 Bad Request
@@ -486,7 +459,7 @@ detection at the API layer is out of scope (system.md §10).
 | `specs/system.md`            | Defines endpoints (§6.1, §9), workflow    |
 |                              | (§3), and constraints (§4)                |
 | `specs/constitution.md`      | Governance rules for async, DI, logging,  |
-|                              | and code standards (§5)                   |
+|                              | and code standards (§6)                   |
 | `specs/events/job-created.md`| Event schema and parameters published     |
 |                              | by these endpoints                        |
 | `specs/api/jobs-service.spec.md` | Jobs Service contract consumed by     |

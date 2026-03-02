@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-03-01
+**Last Updated**: 2026-03-02
 **Governs**: All feature, event, and infrastructure specifications
 
 ---
@@ -15,6 +15,11 @@ operations (move, create, upload, delete). Each operation is
 processed asynchronously through an event-driven pipeline backed by
 Azure Functions. Job state is tracked in Redis and the portal polls
 for status updates.
+
+> **Terminology**: Throughout this specification, _file_ is a generic
+> term that refers to either a file or a folder unless explicitly
+> stated otherwise. Operations such as `move` and `delete` apply
+> equally to files and folders.
 
 The system serves as a reference implementation for spec-driven,
 event-first development using AI-assisted engineering workflows.
@@ -48,7 +53,7 @@ event-first development using AI-assisted engineering workflows.
 
 ```
 1. Portal User initiates a file operation via the React SPA
-   (e.g., move folder, upload file, delete file).
+   (e.g., move, upload, delete).
 2. SPA calls the corresponding Operation API endpoint
    (e.g., POST /api/files/move).
 3. Operation API handler validates the request.
@@ -97,15 +102,15 @@ No other states are permitted without a specification amendment.
 ### Supported Operations
 
 The following file operations are defined. Each has a dedicated API
-endpoint and operation-specific parameters.
+endpoint and operation-specific parameters. _File_ is a generic term
+covering both files and folders (see §1 Terminology note).
 
-| Operation      | Description                                  |
-| -------------- | -------------------------------------------- |
-| `move-folder`  | Move a folder to a new location.             |
-| `move-file`    | Move a file to a new location.               |
-| `create-file`  | Create a new file with specified content.    |
-| `upload-file`  | Upload a file to a target location.          |
-| `delete-file`  | Delete a file at a specified path.           |
+| Operation  | Description                                      |
+| ---------- | ------------------------------------------------ |
+| `move`     | Move a file or folder to a new location.         |
+| `create`   | Create a new file with specified content.        |
+| `upload`   | Upload a file to a target location.              |
+| `delete`   | Delete a file or folder at a specified path.     |
 
 Additional operations MAY be added via specification amendment.
 
@@ -173,13 +178,12 @@ handlers follow the same pattern:
 
 Operation handlers MUST NOT execute the file operation directly.
 
-| Endpoint                | Method | Operation      |
-| ----------------------- | ------ | -------------- |
-| `/api/files/move`       | POST   | `move-file`    |
-| `/api/folders/move`     | POST   | `move-folder`  |
-| `/api/files/create`     | POST   | `create-file`  |
-| `/api/files/upload`     | POST   | `upload-file`  |
-| `/api/files/delete`     | DELETE | `delete-file`  |
+| Endpoint                | Method | Operation  |
+| ----------------------- | ------ | ---------- |
+| `/api/files/move`       | POST   | `move`     |
+| `/api/files/create`     | POST   | `create`   |
+| `/api/files/upload`     | POST   | `upload`   |
+| `/api/files/delete`     | DELETE | `delete`   |
 
 ### 6.2. Jobs Service (Shared C# Library — NuGet Package)
 
@@ -208,7 +212,7 @@ Operation handlers MUST NOT execute the file operation directly.
 - MUST be idempotent using `id` for duplicate detection.
 - Azure Functions with EventGrid trigger is the baseline. Durable
   Functions MAY be used for multi-step operations that benefit from
-  orchestration (e.g., `move-folder` with many files). A feature
+  orchestration (e.g., moving a folder containing many items). A feature
   specification MUST document the justification when Durable
   Functions are chosen.
 
@@ -314,11 +318,10 @@ Detailed contracts are defined in feature specifications under
 
 | Endpoint                | Method | Purpose                       | Response     |
 | ----------------------- | ------ | ----------------------------- | ------------ |
-| `/api/files/move`       | POST   | Move a file                   | 202 Accepted |
-| `/api/folders/move`     | POST   | Move a folder                 | 202 Accepted |
+| `/api/files/move`       | POST   | Move a file or folder         | 202 Accepted |
 | `/api/files/create`     | POST   | Create a new file             | 202 Accepted |
 | `/api/files/upload`     | POST   | Upload a file                 | 202 Accepted |
-| `/api/files/delete`     | DELETE | Delete a file                 | 202 Accepted |
+| `/api/files/delete`     | DELETE | Delete a file or folder       | 202 Accepted |
 
 ### Status Endpoint
 

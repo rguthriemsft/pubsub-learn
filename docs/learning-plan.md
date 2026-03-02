@@ -299,8 +299,7 @@ specs/system.md
   Functions, Status API, Redis Cache, SQL Database)
 * High-level workflow (the numbered sequence from request to completion)
 * State machine (Submitted → Processing → Completed/Failed)
-* Supported operations (move-file, move-folder, create-file, upload-file,
-  delete-file)
+* Supported operations (move, create, upload, delete)
 * Architectural constraints (event-first, producer independence, idempotent
   processing, async-first, stateless functions, loose coupling, contract-first)
 * Technology stack with justifications
@@ -437,7 +436,7 @@ specs/portal/portal-ui.spec.md
 
 | Spec File | Layer | Covers |
 | --------- | ----- | ------ |
-| `file-operations.spec.md` | API | Operation endpoints (move-file, move-folder, create-file, upload-file, delete-file) — validation, routing, response contracts |
+| `file-operations.spec.md` | API | Operation endpoints (move, create, upload, delete) — validation, routing, response contracts |
 | `jobs-service.spec.md` | API | Internal Jobs Service — Redis state management, job creation, TTL, state transitions |
 | `job-status.spec.md` | API | Status API — polling endpoint, response shape, cache headers |
 | `file-workers.spec.md` | Worker | Worker Functions — event handling, file operation execution, SQL persistence, status updates |
@@ -530,7 +529,7 @@ as a reference. Each agent file defines:
 Custom agents are invoked by name in Copilot Chat:
 
 ```
-@api-engineer implement the move-file endpoint per specs/api/file-operations.spec.md
+@api-engineer implement the move endpoint per specs/api/file-operations.spec.md
 ```
 
 The agent reads its instructions, loads the referenced spec, applies
