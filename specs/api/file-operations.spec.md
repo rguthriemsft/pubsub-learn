@@ -435,6 +435,11 @@ matches system.md §3 steps 2–6 and §6.1.
 4. Publish `JobCreated` event to Event Grid with:
    - `jobId`, `jobType`, `source` (endpoint path),
      `submittedAt`, `submittedBy`, `parameters`, `correlationId`.
+   - `submittedBy` MUST be set to the hardcoded constant
+     `"portal-user"` until authentication is implemented. Once
+     bearer-token authentication is added, this value MUST be
+     replaced with the authenticated user identity extracted
+     from the token.
    → On failure: log error, return 500 Internal Server Error.
 5. Return 202 Accepted with job ID and status URL (§5.1).
 ```
@@ -514,6 +519,10 @@ The `blobReference` field MUST:
 
 - Be non-empty.
 - Contain only alphanumeric characters, `/`, `-`, `_`, and `.`.
+  Spaces are intentionally excluded because Azure Blob Storage
+  path segments do not permit spaces; this is stricter than the
+  path validation in §7.1, which allows spaces for user-facing
+  file paths.
 - Not exceed 1024 characters.
 - MUST NOT contain path traversal sequences (`..`).
 

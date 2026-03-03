@@ -11,7 +11,9 @@
 
 The Portal Job Processing System is a file management portal that
 exposes operation-specific API endpoints for long-running file
-operations (move, create, upload, delete). Each operation is
+operations — operations that may take seconds to minutes,
+exceeding typical synchronous response times — covering move,
+create, upload, and delete. Each operation is
 processed asynchronously through an event-driven pipeline backed by
 Azure Functions. Job state is tracked in Redis and the portal polls
 for status updates.
@@ -34,7 +36,8 @@ event-first development using AI-assisted engineering workflows.
 |                    | validate requests, create jobs, and publish events.   |
 | Jobs Service       | Shared C# library used by Operation APIs and Worker   |
 |                    | Functions to create, read, and update job records     |
-|                    | in Redis.                                             |
+|                    | in Redis. Provides SQL read fallback for expired      |
+|                    | Redis entries.                                        |
 | Event Grid         | Message broker that routes operation events from      |
 |                    | API handlers to worker functions.                     |
 | Worker Functions   | Event-triggered Azure Functions that execute the      |
@@ -46,8 +49,9 @@ event-first development using AI-assisted engineering workflows.
 | Redis Cache        | In-memory store for job state, optimized for fast     |
 |                    | reads by the portal. Jobs live here from creation     |
 |                    | until expiry.                                         |
-| SQL Database       | Durable store for completed job records, audit trail, |
-|                    | and historical queries.                               |
+| SQL Database       | Durable store for completed job records and audit     |
+|                    | trail. Historical query requirements are deferred     |
+|                    | to a future specification.                            |
 
 ## 3. High-Level Workflow
 
@@ -98,6 +102,16 @@ Submitted → Processing → Completed
 - `Failed`: Worker encountered an unrecoverable error.
 
 No other states are permitted without a specification amendment.
+
+### Recovery
+
+If a Worker Function crashes or is terminated after setting a job
+to `Processing` but before recording a terminal state, the job
+remains in `Processing` in Redis until the TTL expires (§7.4). No
+active orphan detection mechanism is defined in the current
+specification. Orphan detection and recovery (e.g., timeout-triggered
+re-processing or forced failure) MAY be added via specification
+amendment.
 
 ### Supported Operations
 
@@ -157,7 +171,8 @@ contracts.
 | Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
 | Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
 | Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
-| Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage requirement  |
+| Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage and staging  |
+|                  |                                     | container for upload operations   |
 | Infrastructure   | Bicep                               | Declarative Azure IaC             |
 | Language         | C# / .NET 10                        | Long-term support runtime         |
 | Dev Tooling      | VS Code, GitHub Copilot             | AI-assisted development           |
@@ -191,8 +206,10 @@ Operation handlers MUST NOT execute the file operation directly.
   project and the Worker Functions project via dependency injection.
 - Creates a job record in Redis with state `Submitted`, a unique
   job ID (GUID), `jobType`, timestamps, and parameters.
-- Provides methods to read and update job state (state transitions,
-  timestamp updates).
+- Provides methods to read and update job state in Redis (state
+  transitions, timestamp updates).
+- Provides a fallback read method that queries SQL for completed
+  or failed job records when the job ID is not found in Redis.
 - MUST NOT publish events or execute file operations.
 - Because the API and Worker layers are independently deployable
   (§4.6), the Jobs Service is distributed as a shared NuGet package,
@@ -210,6 +227,15 @@ Operation handlers MUST NOT execute the file operation directly.
 - On failure: record error in SQL, call the Jobs Service to update
   Redis state to `Failed`, publish `JobFailed` event.
 - MUST be idempotent using `id` for duplicate detection.
+- If a `JobCreated` event is received but the job record is not
+  found in Redis (e.g., TTL expired or transient failure), the
+  Worker MUST log the event at Warning level with the job ID and
+  acknowledge it without processing. No state update or event
+  is published.
+- Workers MUST handle file-not-found and similar operational
+  errors as failures — recording a structured error in SQL,
+  transitioning Redis state to `Failed`, and publishing a
+  `JobFailed` event.
 - Azure Functions with EventGrid trigger is the baseline. Durable
   Functions MAY be used for multi-step operations that benefit from
   orchestration (e.g., moving a folder containing many items). A feature
@@ -220,6 +246,10 @@ Operation handlers MUST NOT execute the file operation directly.
 
 - Accepts job status requests (GET by job ID).
 - Reads current state from Redis via the Jobs Service.
+- If the job ID is not found in Redis, the Jobs Service falls
+  back to SQL to retrieve the completed or failed job record.
+- If the job ID is not found in either Redis or SQL, returns
+  404 Not Found.
 - Returns job status, including state, timestamps, and `jobType`.
 - MUST NOT write to Redis or SQL.
 
@@ -231,6 +261,8 @@ Operation handlers MUST NOT execute the file operation directly.
 - Polls Status API for job progress.
 - Displays job status and notifications to the user.
 - MUST NOT communicate directly with Event Grid, Redis, or SQL.
+- Polling interval, backoff strategy, maximum attempts, and
+  timeout are defined in the Portal UI feature specification.
 
 ### 6.6. Event Grid (Custom Topic)
 
@@ -245,10 +277,19 @@ Operation handlers MUST NOT execute the file operation directly.
 
 - All Azure Functions MUST emit structured log entries via `ILogger`
   with semantic message templates.
-- All operations MUST propagate a correlation ID (sourced from the
-  job ID) across API calls, events, and database writes.
-- Key operations MUST record duration metrics.
-- Errors MUST be logged with sufficient context for diagnosis.
+- All operations MUST propagate a correlation ID across API calls,
+  events, and database writes. The correlation ID defaults to the
+  job ID (GUID). Callers MAY supply an external correlation ID via
+  the `X-Correlation-ID` HTTP header (GUID v4 format). The
+  correlation ID is carried in the `correlationId` field of all
+  events and MUST be included as a structured log property in all
+  log entries for that job.
+- Key operations MUST record duration metrics: job creation
+  (API handler), event publication, file operation execution
+  (Worker), and status reads (Status API).
+- Errors MUST be logged with sufficient context for diagnosis,
+  including: correlation ID, job ID, job type, job state, error
+  code or exception type, and component name.
 
 ### 7.2. Error Handling
 
@@ -259,6 +300,12 @@ Operation handlers MUST NOT execute the file operation directly.
 - Worker failures MUST be recorded in SQL and reflected in Redis
   state. The worker MUST NOT throw unhandled exceptions that bypass
   state updates.
+- If Redis is unavailable when a Worker attempts to update job
+  state, the Worker MUST retry using Polly with exponential
+  backoff. If all retries are exhausted, the Worker MUST record
+  the error in SQL, publish a `JobFailed` event with error code
+  `REDIS_WRITE_FAILED`, and terminate processing. The job's Redis
+  state remains in its prior state and expires via TTL.
 
 ### 7.3. Security
 
@@ -268,19 +315,32 @@ Operation handlers MUST NOT execute the file operation directly.
   Bicep parameter defaults.
 - CORS policy on API endpoints MUST restrict origins to the
   portal SPA domain.
+- Rate limiting for API endpoints is deferred to the
+  infrastructure specification.
 
 ### 7.4. Data Retention
 
-- Redis job state is transient. Entries MAY expire after a
-  configurable TTL (default: 24 hours).
+- Redis job state is transient. Entries MUST have a configurable
+  TTL. The default TTL is 24 hours.
+- If the Redis TTL expires before the Portal polls for a job's
+  status, the Status API falls back to SQL (§6.4). The job's
+  final outcome (completed or failed) remains in SQL; transient
+  state (Submitted, Processing) is lost.
 - SQL records are durable and MUST NOT be automatically deleted.
   Retention policy to be defined in a future specification if needed.
+- Redis is the authoritative source for current job state. SQL
+  is the authoritative source for completed job results and
+  error records. If Redis state is lost (TTL expiry or failure),
+  SQL records are the only remaining source of final job outcomes.
 
 ### 7.5. Performance Assumptions
 
-- Expected peak throughput: tens of jobs per minute (learning project
-  scale).
+- Expected peak throughput: 10–99 jobs per minute (learning
+  project scale).
 - No pre-warming or premium scaling is required at this scale.
+- No formal latency SLA or availability target is defined for
+  this learning project. Performance depends on underlying Azure
+  service capabilities at the selected SKU tiers.
 - These assumptions justify consumption-tier SKU selections.
 
 ## 8. Event Catalog
@@ -307,7 +367,7 @@ consumers for these events via specification amendment.
 
 Events MUST conform to the Event Grid event schema with required
 metadata fields: `id`, `eventType`, `subject`, `eventTime`, and
-`dataVersion` (see Constitution Section 3.7).
+`dataVersion` (see Constitution Section 4.7).
 
 ## 9. API Surface Summary
 
@@ -327,7 +387,12 @@ Detailed contracts are defined in feature specifications under
 
 | Endpoint                  | Method | Purpose                     | Response |
 | ------------------------- | ------ | --------------------------- | -------- |
-| `/api/jobs/{id}/status`   | GET    | Retrieve current job status | 200 OK   |
+| `/api/jobs/{id}/status`   | GET    | Retrieve current job status | 200 OK / 404 Not Found |
+
+All operation endpoints return 400 Bad Request for validation
+failures and 500 Internal Server Error for infrastructure failures.
+Complete error response contracts are defined in the feature
+specifications.
 
 ## 10. Out of Scope
 
@@ -336,11 +401,16 @@ system specification. Adding any of these requires a specification
 amendment.
 
 - User authentication and authorization.
-- Push notifications (WebSocket/SignalR) — polling only for now.
+- Push notifications (WebSocket/SignalR) — polling is sufficient
+  at learning-project scale and simpler to implement, test, and
+  debug.
 - Job cancellation.
 - Job queuing and prioritization.
 - Multi-tenant isolation.
 - Horizontal scaling beyond consumption-plan defaults.
+- Concurrent file operation conflict detection (e.g., deleting
+  a file while a move is in progress on the same path).
+- CI/CD pipeline configuration and deployment automation.
 - API-layer request deduplication (each valid request creates a
   new job; duplicate detection is the worker layer's responsibility).
 
@@ -360,3 +430,11 @@ amendment.
 | Feature: File Operation Workers  | `specs/worker/file-workers.spec.md` |
 | Feature: Portal UI               | `specs/portal/portal-ui.spec.md`    |
 | Learning Plan                    | `docs/learning-plan.md`            |
+
+Documents not yet created: Infrastructure Specification
+(`specs/infrastructure.md`), Job Status API
+(`specs/api/job-status.spec.md`), Jobs Service
+(`specs/api/jobs-service.spec.md`), File Operation Workers
+(`specs/worker/file-workers.spec.md`), and Portal UI
+(`specs/portal/portal-ui.spec.md`). These MUST be authored before
+implementation of the referencing features.

@@ -1,25 +1,19 @@
 <!--
   Sync Impact Report
   ===================
-  Version change: 0.0.0 (template) → 1.0.0
-  Modified principles: N/A (initial creation)
-  Added sections:
-    - I. Specification Authority
-    - II. Event-Driven Design
-    - III. Contract-First Development
-    - IV. Agent-Bounded Governance
-    - V. Async-First & Observability
-    - VI. Azure Cost Discipline
-    - VII. Spec-First Change Management
-    - Implementation Rules
-    - Testing Expectations
-    - AI Collaboration Model
-    - Repository Structure
+  Version change: 1.0.0 → 1.1.1
+  Modified principles:
+    - II. Event-Driven Design: Section reference updated (§7.3 → §8.3)
+    - VII. Spec-First Change Management: Section reference updated (§8 → §8.1–§8.3)
+  Modified sections:
+    - Testing Expectations: Removed "auth" from API boundary tests
+      (auth is out of scope per system.md §10)
+    - Repository Structure: Section reference updated (§8 → §9)
   Removed sections: None
   Templates requiring updates:
-    - .specify/templates/plan-template.md — ✅ compatible (Constitution Check section present)
-    - .specify/templates/spec-template.md — ✅ compatible (requirements/scenarios align)
-    - .specify/templates/tasks-template.md — ✅ compatible (phase structure aligns)
+    - .specify/templates/plan-template.md — ✅ compatible
+    - .specify/templates/spec-template.md — ✅ compatible
+    - .specify/templates/tasks-template.md — ✅ compatible
   Follow-up TODOs: None
 -->
 
@@ -37,7 +31,7 @@ conflict exists between code and spec, the spec is authoritative.
 Events represent facts (past-tense state changes), not commands. Producers
 MUST NOT depend on consumers. All event consumers MUST be idempotent. Event
 schemas MUST carry a `dataVersion` field and follow the versioning strategy
-in the full constitution at `specs/constitution.md` Section 7.3.
+in the full constitution at `specs/constitution.md` §8.3.
 
 ### III. Contract-First Development
 Feature specs define responsibilities, inputs/outputs, constraints, and
@@ -67,6 +61,7 @@ services require documented workload justification.
 All changes follow: Spec → Review → Implement → Review → Approve. Breaking
 changes MUST document migration paths, increment major version, and provide
 deprecation periods. No implementation change MAY precede its spec change.
+Full versioning rules in `specs/constitution.md` §8.1–§8.3.
 
 ## Implementation Rules
 
@@ -80,7 +75,7 @@ deprecation periods. No implementation change MAY precede its spec change.
 
 - Contract tests for all API endpoints and event schemas.
 - Event handler tests: valid processing, idempotency, malformed input.
-- API boundary tests: auth, input validation, error shapes.
+- API boundary tests: input validation, error shapes.
 - All tests reside in `tests/` (contract/, integration/, unit/).
 
 ## AI Collaboration Model
@@ -94,7 +89,7 @@ deprecation periods. No implementation change MAY precede its spec change.
 
 Specifications in `specs/`, agents in `.github/agents/`, source in `backend/`,
 `worker/`, `portal/`, `infra/`. No spec file MAY reside inside source
-directories. Full layout defined in `specs/constitution.md` Section 8.
+directories. Full layout defined in `specs/constitution.md` §9.
 
 ## Governance
 
@@ -103,4 +98,4 @@ MUST verify compliance. Amendments require proposal, rationale, migration plan,
 and human principal engineer approval. Complexity MUST be justified.
 See `specs/constitution.md` for the full authoritative document.
 
-**Version**: 1.0.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-02-28
+**Version**: 1.1.1 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02

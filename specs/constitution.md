@@ -313,7 +313,6 @@ Every event handler MUST have tests that verify:
 
 HTTP API boundary tests MUST cover:
 
-- Authentication and authorization enforcement.
 - Input validation and error response shapes.
 - Content negotiation (JSON required).
 
@@ -389,4 +388,4 @@ with this constitution.
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.1.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02
+**Version**: 1.1.1 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02
