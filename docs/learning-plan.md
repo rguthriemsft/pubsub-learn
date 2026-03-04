@@ -18,13 +18,12 @@
 | 1 | [Constitution](#phase-1--constitution) | Governance root — RFC 2119 rules |
 | 2 | [System Specification](#phase-2--system-specification) | Architecture, actors, data flow |
 | 3 | [Event Specifications](#phase-3--event-specifications) | Integration contracts between layers |
-| 4 | [Feature Specifications](#phase-4--feature-specifications-the-spec-kit-pipeline) | Core pipeline: specify → clarify → checklist |
-| 5 | [Custom Copilot Agents](#phase-5--custom-copilot-agents) | Project-specific domain agents |
-| 6 | [Technical Planning](#phase-6--technical-planning) | Plans, ADRs, data models |
-| 7 | [Task Breakdown & Analysis](#phase-7--task-breakdown-and-cross-artifact-analysis) | Ordered tasks + cross-artifact validation |
-| 8 | [Infrastructure](#phase-8--infrastructure-specification-and-build) | Azure resource specs + Bicep generation |
-| 9 | [Implementation](#phase-9--implementation) | Code generation from specs |
-| 10 | [System Evolution](#phase-10--system-evolution-exercise) | Change propagation exercise (SignalR) |
+| 4 | [Feature Specifications](#phase-4--feature-specifications-full-per-feature-pipeline) | Full pipeline per branch: specify → clarify → checklist → plan → tasks |
+| 5 | [Cross-Artifact Analysis](#phase-5--cross-artifact-analysis) | Validate consistency across all specs, plans, and tasks |
+| 6 | [Custom Copilot Agents](#phase-6--custom-copilot-agents) | Project-specific domain agents |
+| 7 | [Infrastructure](#phase-7--infrastructure-specification-and-build) | Azure resource specs + Bicep generation |
+| 8 | [Implementation](#phase-8--implementation) | Code generation from specs |
+| 9 | [System Evolution](#phase-9--system-evolution-exercise) | Change propagation exercise (SignalR) |
 
 ---
 
@@ -423,15 +422,13 @@ the industry standard for describing event data in a common way
 
 ---
 
-## Phase 4 — Feature Specifications (The Spec Kit Pipeline)
+## Phase 4 — Feature Specifications (Full Per-Feature Pipeline)
 
-This is the most important phase. You will learn the core Spec Kit
-pipeline by running it for each feature specification. The pipeline
-has three steps that repeat for every spec:
-
-```
-speckit.specify  →  speckit.clarify  →  speckit.checklist
-```
+This is the most important phase. You will learn the full Spec Kit
+pipeline by running it end-to-end for each feature specification.
+Spec Kit is designed around **one branch per feature** — you create
+a branch, run the full pipeline on it, merge to main, then branch
+again for the next feature.
 
 ### The Pipeline
 
@@ -440,70 +437,197 @@ speckit.specify  →  speckit.clarify  →  speckit.checklist
 | 1. Specify | `speckit.specify` | Reads the constitution and spec template, asks about your feature, produces a full spec following the template structure |
 | 2. Clarify | `speckit.clarify` | Reviews the spec for ambiguity, asks up to 5 targeted questions, then updates the spec with your answers |
 | 3. Checklist | `speckit.checklist` | Validates the spec against the constitution and checklist template — produces pass/fail items that act as "unit tests for English" |
+| 4. Plan | `speckit.plan` | Reads the validated spec and generates a technical plan covering research, data model, API contracts, and ADRs |
+| 5. Tasks | `speckit.tasks` | Reads the plan and produces an ordered list of implementation tasks with prerequisites and complexity estimates |
 
-> **Key concept**: Checklists are *unit tests for English*. They do not
-> test code — they test whether your requirements are complete, consistent,
-> and unambiguous. A failing checklist item means the spec needs work,
-> not the implementation.
+> **Key concepts**:
+> - Checklists are *unit tests for English* — they test whether your
+>   requirements are complete, consistent, and unambiguous.
+> - Plans separate *what* (the spec) from *how* (the approach).
+> - Tasks force you to think about implementation order — which pieces
+>   must exist before others can be built.
+
+### Branching Workflow
+
+Spec Kit expects each feature to live on its own numbered branch.
+The `/speckit.specify` command calls `create-new-feature.sh`, which:
+
+1. Scans existing branches and `specs/` directories for the highest
+   feature number
+2. Creates a new branch named `NNN-feature-name`
+   (e.g., `001-file-operations`)
+3. Creates `specs/NNN-feature-name/spec.md`
+4. Sets the `SPECIFY_FEATURE` environment variable
+
+After completing the full pipeline for a feature, merge the branch
+to main so subsequent features inherit the updated constitution,
+system spec, and prior feature artifacts.
+
+```
+main ──┬── 001-file-operations ──(specify→clarify→checklist→plan→tasks)──► merge
+       │
+       ├── 002-jobs-service ──(specify→clarify→checklist→plan→tasks)──► merge
+       │
+       ├── 003-job-status ──(specify→clarify→checklist→plan→tasks)──► merge
+       │
+       └── ...
+```
+
+> **Note on your current branch**: Your `features/file-operations-spec`
+> branch does not follow the `NNN-name` convention. You can either
+> continue with manual feature detection using `SPECIFY_FEATURE` or
+> rename the branch. Either approach works — Spec Kit's `common.sh`
+> falls back to `SPECIFY_FEATURE` when the branch name does not match
+> the expected pattern.
 
 ### Specs to Create
 
-Run the full `specify → clarify → checklist` pipeline for each spec:
+Run the full pipeline in this order (each row is a branch):
 
-```
-specs/api/file-operations.spec.md
-specs/api/jobs-service.spec.md
-specs/api/job-status.spec.md
-specs/worker/file-workers.spec.md
-specs/portal/portal-ui.spec.md
-```
+| # | Branch | Spec File | Layer | Covers |
+| - | ------ | --------- | ----- | ------ |
+| 1 | `001-file-operations` | `specs/api/file-operations.spec.md` | API | Operation endpoints — validation, routing, response contracts |
+| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | Jobs Service — Redis state, job creation, TTL, state transitions |
+| 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | Status API — polling endpoint, response shape, cache headers |
+| 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | Worker Functions — event handling, execution, SQL persistence |
+| 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | React SPA — operation forms, status polling, UX states |
 
-| Spec File | Layer | Covers |
-| --------- | ----- | ------ |
-| `file-operations.spec.md` | API | Operation endpoints (move, create, upload, delete) — validation, routing, response contracts |
-| `jobs-service.spec.md` | API | Internal Jobs Service — Redis state management, job creation, TTL, state transitions |
-| `job-status.spec.md` | API | Status API — polling endpoint, response shape, cache headers |
-| `file-workers.spec.md` | Worker | Worker Functions — event handling, file operation execution, SQL persistence, status updates |
-| `portal-ui.spec.md` | Portal | React SPA — operation forms, status polling, UX states |
+### Workflow for Each Feature
 
-### Workflow for Each Spec
+Repeat these steps for every spec in the table above:
 
-1. **Specify**: `@speckit.specify` — provide the feature name and context.
-   The agent reads the constitution from `.specify/memory/constitution.md`
-   and the template from `.specify/templates/spec-template.md`, then
-   asks you targeted questions about the feature before producing the spec.
+**Step 1 — Branch and specify**: Create a new feature branch from
+main using `/speckit.specify` or the `create-new-feature.sh` script.
+The agent reads the constitution from `.specify/memory/constitution.md`
+and the template from `.specify/templates/spec-template.md`, then
+asks you targeted questions about the feature before producing the spec.
 
-2. **Clarify**: `@speckit.clarify` — point it at the spec you just created.
-   It identifies up to 5 areas of ambiguity and asks focused questions.
-   Answer each question; the agent updates the spec in place.
+**Step 2 — Clarify**: `@speckit.clarify` — point it at the spec you
+just created. It identifies up to 5 areas of ambiguity and asks
+focused questions. Answer each question; the agent updates the spec
+in place.
 
-3. **Checklist**: `@speckit.checklist` — point it at the spec. It reads
-   the checklist template from `.specify/templates/checklist-template.md`
-   and produces a pass/fail checklist. Fix any failing items, then
-   re-run until the checklist passes.
+**Step 3 — Checklist**: `@speckit.checklist` — point it at the spec.
+It reads the checklist template from
+`.specify/templates/checklist-template.md` and produces a pass/fail
+checklist. Fix any failing items, then re-run until the checklist
+passes.
+
+**Step 4 — Plan**: `@speckit.plan` — point it at the validated spec.
+The agent reads the plan template from
+`.specify/templates/plan-template.md` and produces a technical plan
+containing:
+
+| Artifact | Purpose |
+| -------- | ------- |
+| `research.md` | Open questions that need investigation before implementation |
+| `data-model.md` | Entity definitions, relationships, storage decisions |
+| `contracts/` | API request/response shapes, event schemas, interface definitions |
+| `adr/` | Architectural Decision Records — decisions with context and consequences |
+
+**Step 5 — Tasks**: `@speckit.tasks` — point it at the plan. The
+agent reads the tasks template from
+`.specify/templates/tasks-template.md` and produces an ordered list
+of implementation tasks. Each task:
+
+* Has a clear scope (one responsibility)
+* Lists its prerequisites (which tasks must complete first)
+* References the spec section it implements
+* Estimates relative complexity
+
+**Step 6 — Merge**: Commit all artifacts (spec, checklist, plan,
+tasks) and merge the feature branch to main. The next feature branch
+starts from an updated main that includes all prior work.
+
+### Completing File Operations
+
+Your `file-operations.spec.md` is complete through
+`specify → clarify → checklist`. Before starting the next feature,
+finish the pipeline on this branch:
+
+1. Run `@speckit.plan` on `specs/api/file-operations.spec.md`
+2. Run `@speckit.tasks` on the resulting plan
+3. Commit and merge to main
+4. Then branch for `jobs-service`
 
 ### Deliverables
 
 * Five feature specs, each with a passing checklist
-* Checklists stored alongside each spec (e.g., `specs/api/file-operations.checklist.md`)
+* Five technical plans with research, data model, contracts, and ADRs
+* Five ordered task lists with prerequisites and complexity estimates
+* All artifacts committed on their feature branches and merged to main
 
 ### What You Should Learn
 
-The `specify → clarify → checklist` pipeline is the core loop of
-spec-driven development. Specify produces a first draft. Clarify
+The `specify → clarify → checklist → plan → tasks` pipeline is the
+complete specification workflow. Specify produces a first draft. Clarify
 catches what you forgot to say. Checklist validates that you said
-enough. Running this loop teaches you that *requirements have bugs
-too* — and that finding requirement bugs is cheaper than finding
-code bugs. The checklist is the key innovation: it makes spec
-quality measurable.
+enough. Plan translates requirements into technical approach. Tasks
+decompose the approach into ordered work.
+
+Running this loop teaches you three things:
+
+1. **Requirements have bugs too** — finding them is cheaper than finding
+   code bugs.
+2. **Plans separate what from how** — you can change the approach
+   (e.g., swap Redis for Memcached) without changing the spec.
+3. **Task ordering reveals dependencies** — which pieces must exist
+   before others can be built.
+
+The branching workflow teaches a fourth lesson: **features are
+independent units of specification** that can be validated in
+isolation, then integrated through merge.
 
 **Resource**: [Specification by Example](https://gojko.net/books/specification-by-example/) —
 the foundational concept that requirements should be testable, concrete,
 and validated before implementation begins
 
+**Resource**: [Architectural Decision Records](https://adr.github.io/) —
+a lightweight format for capturing significant architecture decisions
+and their context
+
 ---
 
-## Phase 5 — Custom Copilot Agents
+## Phase 5 — Cross-Artifact Analysis
+
+With all five features specified, planned, and decomposed into tasks,
+you now validate that everything fits together. The `speckit.analyze`
+agent is **read-only** — it does not modify any files.
+
+### Run
+
+Run `@speckit.analyze` across all specs, plans, and task lists.
+The agent catches:
+
+* Contradictions between specs (e.g., two specs claiming ownership of
+  the same responsibility)
+* Missing coverage (a spec requirement that no task addresses)
+* Boundary violations (a task that crosses architectural layers)
+* Constitution violations (a plan that breaks a MUST rule)
+
+Fix any findings by updating the relevant spec, plan, or task list,
+then re-run the analysis until it passes clean.
+
+### Deliverables
+
+* A clean analysis report with no unresolved findings
+* Any specs, plans, or tasks updated to resolve findings
+
+### What You Should Learn
+
+The analysis step is the "integration test" of your specification
+suite — it validates that all the individual specs, plans, and tasks
+are consistent with each other and with the constitution. Running
+analysis before writing code is dramatically cheaper than discovering
+inconsistencies during implementation.
+
+**Resource**: [Vertical Slice Architecture](https://www.jimmybogard.com/vertical-slice-architecture/) —
+an approach to organizing work by feature slices rather than
+horizontal layers, which aligns well with task-per-feature decomposition
+
+---
+
+## Phase 6 — Custom Copilot Agents
 
 You have been using the built-in Spec Kit agents. Now you create
 project-specific agents that encode your architecture's domain
@@ -580,120 +704,7 @@ how to create repository-level instructions that shape Copilot's behavior
 
 ---
 
-## Phase 6 — Technical Planning
-
-With validated specs and agents in place, you now produce technical
-plans. The `speckit.plan` agent reads a spec and generates a plan
-that covers research items, data model decisions, API contracts,
-and architectural decision records (ADRs).
-
-### Run
-
-For each feature spec, invoke `@speckit.plan` and point it at the spec.
-The agent reads the plan template from `.specify/templates/plan-template.md`
-and produces:
-
-| Artifact | Purpose |
-| -------- | ------- |
-| `research.md` | Open questions that need investigation before implementation |
-| `data-model.md` | Entity definitions, relationships, storage decisions |
-| `contracts/` | API request/response shapes, event schemas, interface definitions |
-| `adr/` | Architectural Decision Records — decisions with context and consequences |
-
-### Feature Plans to Create
-
-```
-specs/api/file-operations.plan.md
-specs/api/jobs-service.plan.md
-specs/api/job-status.plan.md
-specs/worker/file-workers.plan.md
-specs/portal/portal-ui.plan.md
-```
-
-### What the Plan Captures
-
-Plans answer "how will we build this?" while specs answer "what are we
-building?" A plan for `jobs-service.spec.md` might include:
-
-* **Research**: Redis data structure choice (Hash vs. String), TTL strategy
-* **Data model**: Job entity fields, Redis key pattern (`job:{id}`),
-  state enum values
-* **Contracts**: `IJobsService` interface methods, Redis serialization format
-* **ADR**: "Why Redis Hash over String" — context, decision, consequences
-
-### Deliverables
-
-* Five plan documents, one per feature spec
-* Each plan references the spec it implements
-
-### What You Should Learn
-
-Plans separate "what" from "how." The spec defines requirements;
-the plan defines the approach. This separation means you can change
-the approach (e.g., swap Redis for Memcached) without changing the
-spec, and you can change the spec (e.g., add a new field) without
-invalidating the entire plan. ADRs are particularly valuable — they
-capture *why* a decision was made, which is the context most often
-lost in codebases.
-
-**Resource**: [Architectural Decision Records](https://adr.github.io/) —
-a lightweight format for capturing significant architecture decisions
-and their context
-
----
-
-## Phase 7 — Task Breakdown and Cross-Artifact Analysis
-
-Plans describe the approach. Now you decompose them into ordered,
-implementable tasks and validate everything before writing code.
-
-### Step 1: Task Breakdown
-
-For each plan, run `@speckit.tasks`. The agent reads the tasks template
-from `.specify/templates/tasks-template.md` and produces an ordered
-list of implementation tasks. Each task:
-
-* Has a clear scope (one responsibility)
-* Lists its prerequisites (which tasks must complete first)
-* References the spec section it implements
-* Estimates relative complexity
-
-### Step 2: Cross-Artifact Analysis
-
-Run `@speckit.analyze` across all specs, plans, and task lists. This
-agent is **read-only** — it does not modify any files. It catches:
-
-* Contradictions between specs (e.g., two specs claiming ownership of
-  the same responsibility)
-* Missing coverage (a spec requirement that no task addresses)
-* Boundary violations (a task that crosses architectural layers)
-* Constitution violations (a plan that breaks a MUST rule)
-
-Fix any findings by updating the relevant spec, plan, or task list,
-then re-run the analysis until it passes clean.
-
-### Deliverables
-
-* Task lists for each feature plan
-* A clean analysis report with no unresolved findings
-
-### What You Should Learn
-
-Task breakdown forces you to think about implementation order — which
-pieces must exist before others can be built. The analysis step is
-the "integration test" of your specification suite — it validates
-that all the individual specs, plans, and tasks are consistent with
-each other and with the constitution. Running analysis before writing
-code is dramatically cheaper than discovering inconsistencies during
-implementation.
-
-**Resource**: [Vertical Slice Architecture](https://www.jimmybogard.com/vertical-slice-architecture/) —
-an approach to organizing work by feature slices rather than
-horizontal layers, which aligns well with task-per-feature decomposition
-
----
-
-## Phase 8 — Infrastructure Specification and Build
+## Phase 7 — Infrastructure Specification and Build
 
 Infrastructure is a specification too. You define what Azure resources
 the system needs, what SKUs they use, and what constraints govern them.
@@ -753,7 +764,7 @@ the declarative language for deploying Azure resources
 
 ---
 
-## Phase 9 — Implementation
+## Phase 8 — Implementation
 
 With validated specs, passing checklists, technical plans, ordered
 tasks, a clean analysis, and infrastructure in place — you now write
@@ -805,7 +816,7 @@ how to use Copilot Chat with agents and custom instructions
 
 ---
 
-## Phase 10 — System Evolution Exercise
+## Phase 9 — System Evolution Exercise
 
 The real test of spec-driven development is evolution. You will modify
 a system requirement and propagate the change through every layer
@@ -920,10 +931,10 @@ The project is successful when:
 | ---- | ------ | ----- |
 | 1 | 0–1 | Environment setup, constitution |
 | 2 | 2–3 | System specification, event specifications |
-| 3 | 4 | Feature specifications (specify → clarify → checklist pipeline) |
-| 4 | 5–6 | Custom agents, technical planning |
-| 5 | 7–9 | Task breakdown, analysis, implementation |
-| 6 | 10 | System evolution exercise |
+| 3–4 | 4 | Feature specifications — full pipeline per branch (5 specs × 5 stages) |
+| 5 | 5–6 | Cross-artifact analysis, custom agents |
+| 6 | 7–8 | Infrastructure, implementation |
+| 7 | 9 | System evolution exercise |
 
 ---
 
