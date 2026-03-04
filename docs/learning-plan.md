@@ -4,6 +4,30 @@
 
 ---
 
+## Table of Contents
+
+| # | Phase | Description |
+|---|-------|-------------|
+| — | [Purpose](#1-purpose) | Project goals and scope |
+| — | [Target Architecture](#2-target-architecture) | Event-driven model and principles |
+| — | [Technology Stack](#3-technology-stack) | Layer-by-layer tech choices |
+| — | [Repository Structure](#4-repository-structure) | Folder layout and conventions |
+| — | [Learning Objectives](#5-learning-objectives) | What you will learn |
+| — | [Development Philosophy](#6-development-philosophy) | Core rules and Spec Kit pipeline |
+| 0 | [Environment Setup](#phase-0--environment-setup) | Install tools, verify Spec Kit scaffold |
+| 1 | [Constitution](#phase-1--constitution) | Governance root — RFC 2119 rules |
+| 2 | [System Specification](#phase-2--system-specification) | Architecture, actors, data flow |
+| 3 | [Event Specifications](#phase-3--event-specifications) | Integration contracts between layers |
+| 4 | [Feature Specifications](#phase-4--feature-specifications-the-spec-kit-pipeline) | Core pipeline: specify → clarify → checklist |
+| 5 | [Custom Copilot Agents](#phase-5--custom-copilot-agents) | Project-specific domain agents |
+| 6 | [Technical Planning](#phase-6--technical-planning) | Plans, ADRs, data models |
+| 7 | [Task Breakdown & Analysis](#phase-7--task-breakdown-and-cross-artifact-analysis) | Ordered tasks + cross-artifact validation |
+| 8 | [Infrastructure](#phase-8--infrastructure-specification-and-build) | Azure resource specs + Bicep generation |
+| 9 | [Implementation](#phase-9--implementation) | Code generation from specs |
+| 10 | [System Evolution](#phase-10--system-evolution-exercise) | Change propagation exercise (SignalR) |
+
+---
+
 # 1. Purpose
 
 This document defines the learning and implementation plan for building a **portal-based job processing system** using:
