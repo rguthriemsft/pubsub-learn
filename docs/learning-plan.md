@@ -488,7 +488,7 @@ Run the full pipeline in this order (each row is a branch):
 | # | Branch | Spec File | Layer | Specify | Clarify | Checklist | Plan | Tasks | Merge |
 | - | ------ | --------- | ----- | ------- | ------- | --------- | ---- | ----- | ----- |
 | 1 | `001-file-operations` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
-| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | ✅ | ✅ | ⬚ | ✅ | ✅ | ⬚ |
 | 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 | 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 | 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
