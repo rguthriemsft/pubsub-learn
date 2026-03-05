@@ -19,6 +19,13 @@
 
 # Portal Job Processing System Constitution
 
+## Domain Terminology
+
+- **File**: _file_ is a generic term that refers to either a file or a folder
+  unless explicitly stated otherwise (constitution §3.1).
+- Specifications MUST use canonical operation names: `move`, `create`, `upload`,
+  `delete` — without redundant type suffixes like `-file` or `-folder` (§3.2).
+
 ## Core Principles
 
 ### I. Specification Authority
@@ -44,6 +51,16 @@ Each agent has a bounded, non-overlapping responsibility. Agents MUST NOT
 redefine architecture. The Principal Engineer agent validates all outputs.
 No agent-generated code MAY be merged without human approval. Agents MUST
 halt on ambiguity and request clarification.
+
+Required agents (constitution §5.7):
+
+| Agent | Responsibility |
+|-------|----------------|
+| Principal Engineer | Validates architecture, enforces boundaries, reviews specs and agent outputs |
+| API Engineer | Implements HTTP endpoints, publishes events |
+| Worker Engineer | Processes Event Grid events, updates SQL and Redis |
+| React Engineer | Builds SPA features, implements status polling |
+| C# Quality Engineer | Enforces async correctness, DI patterns, idempotency, code quality |
 
 ### V. Async-First and Observability
 All I/O-bound C# operations MUST use async/await. Synchronous blocking is

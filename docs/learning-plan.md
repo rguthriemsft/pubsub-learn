@@ -61,7 +61,6 @@ React SPA (Portal)
         ▼
 Operation APIs (HTTP)
   POST /api/files/move
-  POST /api/folders/move
   POST /api/files/create
   POST /api/files/upload
   POST /api/files/delete
@@ -522,8 +521,7 @@ containing:
 | -------- | ------- |
 | `research.md` | Open questions that need investigation before implementation |
 | `data-model.md` | Entity definitions, relationships, storage decisions |
-| `contracts/` | API request/response shapes, event schemas, interface definitions |
-| `adr/` | Architectural Decision Records — decisions with context and consequences |
+| `contracts/` | API request/response shapes, event schemas, interface definitions, and ADRs |
 
 **Step 5 — Tasks**: `@speckit.tasks` — point it at the plan. The
 agent reads the tasks template from

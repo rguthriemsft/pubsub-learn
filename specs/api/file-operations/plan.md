@@ -66,12 +66,11 @@ specs/api/file-operations/
 ├── data-model.md        # Phase 1 output
 ├── quickstart.md        # Phase 1 output
 ├── contracts/           # Phase 1 output
-│   ├── move-request.md
-│   ├── create-request.md
-│   ├── upload-request.md
-│   ├── delete-request.md
-│   ├── accepted-response.md
-│   └── error-responses.md
+│   ├── request-models.md
+│   ├── response-models.md
+│   ├── jobs-service-consumed.md
+│   ├── event-grid-publisher.md
+│   └── adr-001-publish-failure-cleanup.md
 └── tasks.md             # Phase 2 output (/speckit.tasks command)
 ```
 
