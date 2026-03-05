@@ -6,24 +6,24 @@
 
 ## Table of Contents
 
-| # | Phase | Description |
-|---|-------|-------------|
-| — | [Purpose](#1-purpose) | Project goals and scope |
-| — | [Target Architecture](#2-target-architecture) | Event-driven model and principles |
-| — | [Technology Stack](#3-technology-stack) | Layer-by-layer tech choices |
-| — | [Repository Structure](#4-repository-structure) | Folder layout and conventions |
-| — | [Learning Objectives](#5-learning-objectives) | What you will learn |
-| — | [Development Philosophy](#6-development-philosophy) | Core rules and Spec Kit pipeline |
-| 0 | [Environment Setup](#phase-0--environment-setup) | Install tools, verify Spec Kit scaffold |
-| 1 | [Constitution](#phase-1--constitution) | Governance root — RFC 2119 rules |
-| 2 | [System Specification](#phase-2--system-specification) | Architecture, actors, data flow |
-| 3 | [Event Specifications](#phase-3--event-specifications) | Integration contracts between layers |
-| 4 | [Feature Specifications](#phase-4--feature-specifications-full-per-feature-pipeline) | Full pipeline per branch: specify → clarify → checklist → plan → tasks |
-| 5 | [Cross-Artifact Analysis](#phase-5--cross-artifact-analysis) | Validate consistency across all specs, plans, and tasks |
-| 6 | [Custom Copilot Agents](#phase-6--custom-copilot-agents) | Project-specific domain agents |
-| 7 | [Infrastructure](#phase-7--infrastructure-specification-and-build) | Azure resource specs + Bicep generation |
-| 8 | [Implementation](#phase-8--implementation) | Code generation from specs |
-| 9 | [System Evolution](#phase-9--system-evolution-exercise) | Change propagation exercise (SignalR) |
+| # | Phase | Description | Status |
+|---|-------|-------------|--------|
+| — | [Purpose](#1-purpose) | Project goals and scope | — |
+| — | [Target Architecture](#2-target-architecture) | Event-driven model and principles | — |
+| — | [Technology Stack](#3-technology-stack) | Layer-by-layer tech choices | — |
+| — | [Repository Structure](#4-repository-structure) | Folder layout and conventions | — |
+| — | [Learning Objectives](#5-learning-objectives) | What you will learn | — |
+| — | [Development Philosophy](#6-development-philosophy) | Core rules and Spec Kit pipeline | — |
+| 0 | [Environment Setup](#phase-0--environment-setup) | Install tools, verify Spec Kit scaffold | ✅ Done |
+| 1 | [Constitution](#phase-1--constitution) | Governance root — RFC 2119 rules | ✅ Done |
+| 2 | [System Specification](#phase-2--system-specification) | Architecture, actors, data flow | ✅ Done |
+| 3 | [Event Specifications](#phase-3--event-specifications) | Integration contracts between layers | ✅ Done |
+| 4 | [Feature Specifications](#phase-4--feature-specifications-full-per-feature-pipeline) | Full pipeline per branch: specify → clarify → checklist → plan → tasks | 🔄 In Progress |
+| 5 | [Cross-Artifact Analysis](#phase-5--cross-artifact-analysis) | Validate consistency across all specs, plans, and tasks | ⬚ Not Started |
+| 6 | [Custom Copilot Agents](#phase-6--custom-copilot-agents) | Project-specific domain agents | ⬚ Not Started |
+| 7 | [Infrastructure](#phase-7--infrastructure-specification-and-build) | Azure resource specs + Bicep generation | ⬚ Not Started |
+| 8 | [Implementation](#phase-8--implementation) | Code generation from specs | ⬚ Not Started |
+| 9 | [System Evolution](#phase-9--system-evolution-exercise) | Change propagation exercise (SignalR) | ⬚ Not Started |
 
 ---
 
@@ -233,8 +233,8 @@ Confirm the Spec Kit project structure exists and agents are discoverable:
 
 ### Outcome
 
-Developer environment ready for spec-driven workflow. Spec Kit agents
-are installed and callable from Copilot Chat.
+- [x] Developer environment ready for spec-driven workflow
+- [x] Spec Kit agents installed and callable from Copilot Chat
 
 ### What You Should Learn
 
@@ -268,18 +268,18 @@ principles, and produces two artifacts:
 
 ### Deliverables
 
-* `specs/constitution.md` — must include these sections (at minimum):
-  * Authority of Specifications
-  * Specification Types (system, event, feature, infrastructure, agent)
-  * Event-Driven Principles (past-tense naming, idempotency, schema versioning)
-  * Agent Governance (bounded responsibility, validation, human approval)
-  * Implementation Rules (async-first, DI, retry-safe, observability)
-  * Azure Cost Discipline (SKU baseline table, justification requirements)
-  * Change Management (spec-first workflow, breaking change policy)
-  * Repository Structure
-  * Testing Expectations (contract, event handler, API boundary)
-  * AI Collaboration Model
-* `.specify/memory/constitution.md` — condensed principles for agent consumption
+- [x] `specs/constitution.md` — includes all required sections:
+  - [x] Authority of Specifications
+  - [x] Specification Types (system, event, feature, infrastructure, agent)
+  - [x] Event-Driven Principles (past-tense naming, idempotency, schema versioning)
+  - [x] Agent Governance (bounded responsibility, validation, human approval)
+  - [x] Implementation Rules (async-first, DI, retry-safe, observability)
+  - [x] Azure Cost Discipline (SKU baseline table, justification requirements)
+  - [x] Change Management (spec-first workflow, breaking change policy)
+  - [x] Repository Structure
+  - [x] Testing Expectations (contract, event handler, API boundary)
+  - [x] AI Collaboration Model
+- [x] `.specify/memory/constitution.md` — condensed principles for agent consumption
 
 ### Key Decisions
 
@@ -332,10 +332,10 @@ specs/system.md
 * API surface summary
 * Out-of-scope declarations
 
-### Deliverable
+### Deliverables
 
-A human-authored architecture description that every feature spec,
-event spec, and implementation decision must conform to.
+- [x] `specs/system.md` — human-authored architecture description
+- [x] System checklist passed (`specs/checklists/system-requirements.md`)
 
 > **Lesson from experience**: During the initial spec authoring for this
 > project, the system spec originally described a generic "Job API"
@@ -400,10 +400,12 @@ Each event uses the Azure Event Grid event schema with required metadata
 fields: `id`, `eventType`, `subject`, `eventTime`, and `dataVersion`
 (constitution Section 3.7).
 
-### Deliverable
+### Deliverables
 
-Four event specifications that serve as the integration contracts between
-the API and worker layers.
+- [x] `specs/events/job-created.md`
+- [x] `specs/events/job-started.md`
+- [x] `specs/events/job-completed.md`
+- [x] `specs/events/job-failed.md`
 
 ### What You Should Learn
 
@@ -483,13 +485,13 @@ main ──┬── 001-file-operations ──(specify→clarify→checklist→
 
 Run the full pipeline in this order (each row is a branch):
 
-| # | Branch | Spec File | Layer | Covers |
-| - | ------ | --------- | ----- | ------ |
-| 1 | `001-file-operations` | `specs/api/file-operations.spec.md` | API | Operation endpoints — validation, routing, response contracts |
-| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | Jobs Service — Redis state, job creation, TTL, state transitions |
-| 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | Status API — polling endpoint, response shape, cache headers |
-| 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | Worker Functions — event handling, execution, SQL persistence |
-| 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | React SPA — operation forms, status polling, UX states |
+| # | Branch | Spec File | Layer | Specify | Clarify | Checklist | Plan | Tasks | Merge |
+| - | ------ | --------- | ----- | ------- | ------- | --------- | ---- | ----- | ----- |
+| 1 | `001-file-operations` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
+| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 
 ### Workflow for Each Feature
 
@@ -539,21 +541,34 @@ starts from an updated main that includes all prior work.
 
 ### Completing File Operations
 
-Your `file-operations.spec.md` is complete through
-`specify → clarify → checklist`. Before starting the next feature,
-finish the pipeline on this branch:
+Your `file-operations.spec.md` pipeline status:
 
-1. Run `@speckit.plan` on `specs/api/file-operations.spec.md`
-2. Run `@speckit.tasks` on the resulting plan
-3. Commit and merge to main
-4. Then branch for `jobs-service`
+- [x] Run `@speckit.specify` — spec created
+- [x] Run `@speckit.clarify` — ambiguities resolved
+- [x] Run `@speckit.checklist` — all items passing
+- [x] Run `@speckit.plan` — plan, research, data-model, contracts generated
+- [x] Run `@speckit.tasks` — 70 tasks across 5 user stories
+- [ ] Commit and merge to main
+- [ ] Branch for `jobs-service`
 
 ### Deliverables
 
-* Five feature specs, each with a passing checklist
-* Five technical plans with research, data model, contracts, and ADRs
-* Five ordered task lists with prerequisites and complexity estimates
-* All artifacts committed on their feature branches and merged to main
+- [x] Feature spec 1/5: `file-operations.spec.md` with passing checklist
+- [ ] Feature spec 2/5: `jobs-service.spec.md` with passing checklist
+- [ ] Feature spec 3/5: `job-status.spec.md` with passing checklist
+- [ ] Feature spec 4/5: `file-workers.spec.md` with passing checklist
+- [ ] Feature spec 5/5: `portal-ui.spec.md` with passing checklist
+- [x] Technical plan 1/5: `file-operations` (research, data-model, contracts, ADR)
+- [ ] Technical plan 2/5: `jobs-service`
+- [ ] Technical plan 3/5: `job-status`
+- [ ] Technical plan 4/5: `file-workers`
+- [ ] Technical plan 5/5: `portal-ui`
+- [x] Task list 1/5: `file-operations` (70 tasks)
+- [ ] Task list 2/5: `jobs-service`
+- [ ] Task list 3/5: `job-status`
+- [ ] Task list 4/5: `file-workers`
+- [ ] Task list 5/5: `portal-ui`
+- [ ] All artifacts committed and merged to main
 
 ### What You Should Learn
 
@@ -608,8 +623,9 @@ then re-run the analysis until it passes clean.
 
 ### Deliverables
 
-* A clean analysis report with no unresolved findings
-* Any specs, plans, or tasks updated to resolve findings
+- [ ] Run `@speckit.analyze` across all artifacts
+- [ ] Clean analysis report with no unresolved findings
+- [ ] Any specs, plans, or tasks updated to resolve findings
 
 ### What You Should Learn
 
@@ -684,9 +700,13 @@ conforms to the spec.
 
 ### Deliverables
 
-* Five agent files in `.github/agents/`
-* Each agent scoped to a single architectural layer
-* Each agent references the specs it consumes
+- [ ] `.github/agents/principal-engineer.agent.md`
+- [ ] `.github/agents/api-engineer.agent.md`
+- [ ] `.github/agents/worker-engineer.agent.md`
+- [ ] `.github/agents/react-engineer.agent.md`
+- [ ] `.github/agents/quality-engineer.agent.md`
+- [ ] Each agent scoped to a single architectural layer
+- [ ] Each agent references the specs it consumes
 
 ### What You Should Learn
 
@@ -745,8 +765,8 @@ infra/modules/
 
 ### Deliverables
 
-* `specs/infrastructure.md` — the authoritative resource definition
-* `infra/main.bicep` + modules — generated from the spec
+- [ ] `specs/infrastructure.md` — the authoritative resource definition
+- [ ] `infra/main.bicep` + modules — generated from the spec
 
 ### What You Should Learn
 
@@ -796,8 +816,16 @@ For each component:
 
 ### Deliverables
 
-* Working application code for all layers
-* Each component traceable to the spec that defines it
+- [ ] Infrastructure deployed via Bicep
+- [ ] Shared contracts (event schemas, `IJobsService` interface)
+- [ ] Jobs Service implementation
+- [ ] Operation APIs (4 endpoints)
+- [ ] Event Grid publishing
+- [ ] Worker Functions (4 operation handlers)
+- [ ] SQL persistence layer
+- [ ] Status API
+- [ ] React Portal
+- [ ] Each component traceable to the spec that defines it
 
 ### What You Should Learn
 
@@ -853,9 +881,13 @@ of the specification suite — without touching code first.
 
 ### Deliverables
 
-* Updated specs reflecting the new requirement
-* Clean analysis report
-* Updated implementation (if time permits)
+- [ ] Updated `specs/system.md` with SignalR actor
+- [ ] Updated `specs/infrastructure.md` with SignalR Service
+- [ ] Updated feature specs through specify → clarify → checklist
+- [ ] Re-run `speckit.plan` for affected specs
+- [ ] Re-run `speckit.tasks` for affected specs
+- [ ] Clean `speckit.analyze` report
+- [ ] Updated implementation (if time permits)
 
 ### What You Should Learn
 
