@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-02-28
+**Last Updated**: 2026-03-02
 **Governing Specs**: `specs/system.md`, `specs/constitution.md`
 
 ---
@@ -15,9 +15,9 @@ in Redis, and is requesting asynchronous processing. This event
 represents a fact — a job record exists in Redis with state
 `Submitted` — not a command.
 
-Each supported file operation (move file, move folder, create file,
-upload file, delete file) produces a `JobCreated` event. The
-`jobType` field identifies which operation the worker must execute.
+Each supported file operation (move, create, upload, delete)
+produces a `JobCreated` event. The `jobType` field identifies which
+operation the worker must execute.
 
 ## 2. Event Identity
 
@@ -28,7 +28,8 @@ upload file, delete file) produces a `JobCreated` event. The
 | Source          | The Operation API endpoint that handled the request|
 |                | (e.g., `/api/files/move`, `/api/files/upload`)     |
 | Data Version   | `1.0`                                              |
-| Producer       | Operation API handlers (Azure Functions — HTTP)    |
+| Producer       | Operation API handlers (ASP.NET Web API +          |
+|                | FastEndpoints)                                     |
 | Consumer(s)    | Worker Functions (Azure Functions — EventGrid      |
 |                | trigger)                                           |
 
@@ -78,7 +79,7 @@ carries the domain-specific payload.
 ```json
 {
   "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "jobType": "move-file",
+  "jobType": "move",
   "source": "/api/files/move",
   "submittedAt": "2026-02-28T14:30:00.000Z",
   "submittedBy": "portal-user",
@@ -95,8 +96,7 @@ carries the domain-specific payload.
 | `jobId`          | string | MUST     | Unique job identifier (GUID). Assigned by      |
 |                  |        |          | the Jobs Service at creation time.             |
 | `jobType`        | string | MUST     | Identifies which file operation to execute.    |
-|                  |        |          | One of: `move-file`, `move-folder`,            |
-|                  |        |          | `create-file`, `upload-file`, `delete-file`.   |
+|                  |        |          | One of: `move`, `create`, `upload`, `delete`.  |
 | `source`         | string | MUST     | The API endpoint that originated this event.   |
 | `submittedAt`    | string | MUST     | ISO 8601 UTC timestamp of job creation.        |
 | `submittedBy`    | string | MUST     | Identifier of the submitting actor.            |
@@ -110,21 +110,14 @@ carries the domain-specific payload.
 Each `jobType` defines a required parameter shape. Workers MUST
 validate parameters before executing the operation.
 
-#### `move-file`
+#### `move`
 
-| Parameter         | Type   | Required | Description                    |
-| ----------------- | ------ | -------- | ------------------------------ |
-| `sourcePath`      | string | MUST     | Current file path.             |
-| `destinationPath` | string | MUST     | Target file path.              |
+| Parameter         | Type   | Required | Description                       |
+| ----------------- | ------ | -------- | --------------------------------- |
+| `sourcePath`      | string | MUST     | Current file or folder path.      |
+| `destinationPath` | string | MUST     | Target file or folder path.       |
 
-#### `move-folder`
-
-| Parameter         | Type   | Required | Description                    |
-| ----------------- | ------ | -------- | ------------------------------ |
-| `sourcePath`      | string | MUST     | Current folder path.           |
-| `destinationPath` | string | MUST     | Target folder path.            |
-
-#### `create-file`
+#### `create`
 
 | Parameter         | Type   | Required | Description                    |
 | ----------------- | ------ | -------- | ------------------------------ |
@@ -132,7 +125,7 @@ validate parameters before executing the operation.
 | `content`         | string | MAY      | Initial file content. Empty    |
 |                   |        |          | string if omitted.             |
 
-#### `upload-file`
+#### `upload`
 
 | Parameter         | Type   | Required | Description                    |
 | ----------------- | ------ | -------- | ------------------------------ |
@@ -140,11 +133,11 @@ validate parameters before executing the operation.
 | `blobReference`   | string | MUST     | Reference to the uploaded blob |
 |                   |        |          | in staging storage.            |
 
-#### `delete-file`
+#### `delete`
 
-| Parameter         | Type   | Required | Description                    |
-| ----------------- | ------ | -------- | ------------------------------ |
-| `path`            | string | MUST     | Path of the file to delete.    |
+| Parameter         | Type   | Required | Description                         |
+| ----------------- | ------ | -------- | ----------------------------------- |
+| `path`            | string | MUST     | Path of the file or folder to delete.|
 
 ## 5. Idempotency
 
@@ -212,7 +205,7 @@ Any consumer subscribing to `JobCreated` MUST:
   "dataVersion": "1.0",
   "data": {
     "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "jobType": "move-file",
+    "jobType": "move",
     "source": "/api/files/move",
     "submittedAt": "2026-02-28T14:30:00.000Z",
     "submittedBy": "portal-user",

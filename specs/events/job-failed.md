@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-02-28
+**Last Updated**: 2026-03-02
 **Governing Specs**: `specs/system.md`, `specs/constitution.md`
 
 ---
@@ -82,7 +82,7 @@ carries the domain-specific payload.
 ```json
 {
   "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "jobType": "move-file",
+  "jobType": "move",
   "source": "/api/files/move",
   "failedAt": "2026-02-28T14:30:12.000Z",
   "duration": "PT12S",
@@ -102,8 +102,7 @@ carries the domain-specific payload.
 |                  |        |          | `jobId` from the originating `JobCreated`      |
 |                  |        |          | event.                                         |
 | `jobType`        | string | MUST     | The file operation that was attempted. One of: |
-|                  |        |          | `move-file`, `move-folder`, `create-file`,     |
-|                  |        |          | `upload-file`, `delete-file`.                  |
+|                  |        |          | `move`, `create`, `upload`, `delete`.          |
 | `source`         | string | MUST     | The API endpoint that originated the job.      |
 | `failedAt`       | string | MUST     | ISO 8601 UTC timestamp of failure.             |
 | `duration`       | string | MUST     | ISO 8601 duration from Processing start to     |
@@ -230,7 +229,7 @@ Any consumer subscribing to `JobFailed` MUST:
   "dataVersion": "1.0",
   "data": {
     "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "jobType": "move-file",
+    "jobType": "move",
     "source": "/api/files/move",
     "failedAt": "2026-02-28T14:30:12.000Z",
     "duration": "PT12S",

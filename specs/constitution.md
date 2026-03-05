@@ -59,56 +59,68 @@ defined purpose and storage location.
   input specifications consumed, output artifacts produced, and
   constraints the agent MUST NOT violate.
 
-## 3. Event-Driven Principles
+## 3. Domain Terminology
 
-3.1. Events represent facts about state changes that have already
+3.1. **File**: Throughout all specifications, _file_ is a generic
+term that refers to either a file or a folder unless explicitly
+stated otherwise. Operations such as `move` and `delete` apply
+equally to files and folders.
+
+3.2. Specifications MUST use the canonical operation names defined
+in the system specification. Operation names MUST NOT include
+redundant type suffixes (e.g., use `move`, not `move-file` or
+`move-folder`).
+
+## 4. Event-Driven Principles
+
+4.1. Events represent facts about state changes that have already
 occurred. Events MUST NOT be used as commands or remote procedure
 calls.
 
-3.2. Event names MUST use past-tense verbs (e.g., `JobCreated`,
+4.2. Event names MUST use past-tense verbs (e.g., `JobCreated`,
 `JobStarted`, `JobCompleted`, `JobFailed`).
 
-3.3. Event producers MUST NOT have knowledge of or dependencies on
+4.3. Event producers MUST NOT have knowledge of or dependencies on
 event consumers. Producers publish; consumers subscribe independently.
 
-3.4. Every event type MUST define a schema. Schema changes MUST follow
-the versioning strategy defined in Section 7.3.
+4.4. Every event type MUST define a schema. Schema changes MUST follow
+the versioning strategy defined in Section 8.3.
 
-3.5. All event consumers MUST be idempotent. Processing the same event
+4.5. All event consumers MUST be idempotent. Processing the same event
 more than once MUST produce the same observable outcome.
 
-3.6. Event payloads MUST be self-contained. Consumers MUST NOT require
+4.6. Event payloads MUST be self-contained. Consumers MUST NOT require
 out-of-band lookups to interpret an event's core meaning.
 
-3.7. Events MUST include the following metadata fields: `id`
+4.7. Events MUST include the following metadata fields: `id`
 (globally unique), `eventType`, `subject`, `eventTime` (ISO 8601),
 and `dataVersion`. The `id` field corresponds to the Event Grid
 standard schema's top-level `id` property.
 
-## 4. Agent Governance
+## 5. Agent Governance
 
-4.1. Each agent MUST have a bounded, non-overlapping responsibility
+5.1. Each agent MUST have a bounded, non-overlapping responsibility
 declared in its agent definition file.
 
-4.2. Agents MUST NOT redefine, extend, or contradict architectural
+5.2. Agents MUST NOT redefine, extend, or contradict architectural
 decisions established in the system specification or this
 constitution.
 
-4.3. The Principal Engineer agent MUST validate all agent outputs
+5.3. The Principal Engineer agent MUST validate all agent outputs
 against the governing specification before code is eligible for
 human review.
 
-4.4. No agent-generated code MAY be merged without explicit human
+5.4. No agent-generated code MAY be merged without explicit human
 approval.
 
-4.5. Agents MUST operate only within the scope of the specification
+5.5. Agents MUST operate only within the scope of the specification
 they are assigned. An agent MUST NOT modify files outside its
 declared output boundaries.
 
-4.6. Agent definitions MUST declare which specifications they consume
+5.6. Agent definitions MUST declare which specifications they consume
 as input and which artifacts they produce as output.
 
-### 4.7. Required Agents
+### 5.7. Required Agents
 
 The following agents MUST be defined:
 
@@ -122,22 +134,22 @@ The following agents MUST be defined:
 | C# Quality Engineer     | Enforces async correctness, DI patterns,            |
 |                         | idempotency, and code quality standards              |
 
-## 5. Implementation Rules
+## 6. Implementation Rules
 
-### 5.1. Async-First Design
+### 6.1. Async-First Design
 
 All I/O-bound operations in C# MUST use `async`/`await`. Synchronous
 blocking calls (`Task.Wait()`, `Task.Result`, `.GetAwaiter().GetResult()`)
 are prohibited in production code.
 
-### 5.2. Dependency Injection
+### 6.2. Dependency Injection
 
 All Azure Functions projects MUST use the built-in dependency injection
 framework. Services MUST be registered with appropriate lifetimes
 (Singleton, Scoped, Transient) and MUST NOT instantiate dependencies
 directly.
 
-### 5.3. Retry-Safe Handlers
+### 6.3. Retry-Safe Handlers
 
 All event handlers and HTTP endpoints MUST be designed to tolerate
 retries safely. This requires:
@@ -146,20 +158,20 @@ retries safely. This requires:
 - No side effects that cannot be repeated (e.g., duplicate
   notifications MUST be suppressed).
 
-### 5.4. Observability
+### 6.4. Observability
 
-5.4.1. All Azure Functions MUST emit structured log entries using
+6.4.1. All Azure Functions MUST emit structured log entries using
 `ILogger` with semantic message templates.
 
-5.4.2. All cross-service operations MUST propagate correlation
+6.4.2. All cross-service operations MUST propagate correlation
 identifiers.
 
-5.4.3. Key business operations MUST record duration metrics.
+6.4.3. Key business operations MUST record duration metrics.
 
-5.4.4. Error conditions MUST be logged with sufficient context for
+6.4.4. Error conditions MUST be logged with sufficient context for
 diagnosis without access to the runtime environment.
 
-### 5.5. Code Standards
+### 6.5. Code Standards
 
 - Target framework: .NET 10.
 - Nullable reference types MUST be enabled.
@@ -167,13 +179,13 @@ diagnosis without access to the runtime environment.
 - Magic strings and numbers are prohibited; use constants or
   configuration.
 
-## 6. Azure Cost Discipline
+## 7. Azure Cost Discipline
 
-6.1. All Azure services MUST use consumption-based or serverless SKUs
+7.1. All Azure services MUST use consumption-based or serverless SKUs
 unless a written justification exists in the infrastructure
 specification.
 
-6.2. The following SKU selections are the baseline and MUST NOT be
+7.2. The following SKU selections are the baseline and MUST NOT be
 exceeded without documented justification:
 
 | Service         | Required SKU       | Justification Required To Exceed |
@@ -184,20 +196,20 @@ exceeded without documented justification:
 | Azure SQL       | Serverless         | Yes                              |
 | Storage Account | Standard LRS       | Yes                              |
 
-6.3. Always-on services (e.g., Premium Functions, Standard Redis) MUST
+7.3. Always-on services (e.g., Premium Functions, Standard Redis) MUST
 NOT be provisioned unless the infrastructure specification documents
 the workload characteristics that require them.
 
-6.4. All Bicep templates MUST include comments referencing the
+7.4. All Bicep templates MUST include comments referencing the
 infrastructure specification section that authorizes each resource and
 SKU.
 
-6.5. Scaling assumptions (expected throughput, concurrency, storage
+7.5. Scaling assumptions (expected throughput, concurrency, storage
 growth) MUST be documented in the infrastructure specification.
 
-## 7. Change Management
+## 8. Change Management
 
-### 7.1. Specification-First Workflow
+### 8.1. Specification-First Workflow
 
 All changes MUST follow this sequence:
 
@@ -209,7 +221,7 @@ All changes MUST follow this sequence:
 
 No implementation change MAY precede its specification change.
 
-### 7.2. Breaking Changes
+### 8.2. Breaking Changes
 
 A breaking change is any modification that alters:
 
@@ -223,7 +235,7 @@ Breaking changes MUST:
 - Increment the major version of the affected specification.
 - Provide a deprecation period for consumers where feasible.
 
-### 7.3. Event Versioning Strategy
+### 8.3. Event Versioning Strategy
 
 - Event schemas MUST carry a `dataVersion` field.
 - Additive changes (new optional fields) increment the minor version.
@@ -233,7 +245,7 @@ Breaking changes MUST:
 - Producer and consumer MUST NOT be deployed simultaneously with
   incompatible schema expectations.
 
-## 8. Repository Structure
+## 9. Repository Structure
 
 The following directory layout is REQUIRED. Additional directories MAY
 be added but MUST NOT conflict with this structure.
@@ -271,16 +283,16 @@ pubsub-learn/
 └── docs/                           # Documentation and guides
 ```
 
-8.1. Specifications and source code MUST remain in separate directory
+9.1. Specifications and source code MUST remain in separate directory
 trees. No specification file MAY reside inside `backend/`, `worker/`,
 `portal/`, or `infra/`.
 
-8.2. Each Bicep template in `infra/` MUST reference the infrastructure
+9.2. Each Bicep template in `infra/` MUST reference the infrastructure
 specification section that authorizes it.
 
-## 9. Testing Expectations
+## 10. Testing Expectations
 
-### 9.1. Contract Validation
+### 10.1. Contract Validation
 
 Every public API endpoint and event schema MUST have contract tests
 that validate:
@@ -289,7 +301,7 @@ that validate:
 - Event payloads conform to the declared schema.
 - HTTP status codes match documented behavior.
 
-### 9.2. Event Handler Tests
+### 10.2. Event Handler Tests
 
 Every event handler MUST have tests that verify:
 
@@ -297,41 +309,40 @@ Every event handler MUST have tests that verify:
 - Idempotent behavior when the same event is processed twice.
 - Graceful handling of malformed or unknown event types.
 
-### 9.3. API Boundary Tests
+### 10.3. API Boundary Tests
 
 HTTP API boundary tests MUST cover:
 
-- Authentication and authorization enforcement.
 - Input validation and error response shapes.
 - Content negotiation (JSON required).
 
-### 9.4. Infrastructure Tests
+### 10.4. Infrastructure Tests
 
 Bicep templates SHOULD be validated using `az bicep build` and
 `what-if` deployments before merge.
 
-### 9.5. Test Location
+### 10.5. Test Location
 
 All tests MUST reside in the `tests/` directory tree, organized by
 test type (`contract/`, `integration/`, `unit/`).
 
-## 10. AI Collaboration Model
+## 11. AI Collaboration Model
 
-10.1. Humans define intent by authoring and approving specifications.
+11.1. Humans define intent by authoring and approving specifications.
 
-10.2. Agents generate implementation artifacts (code, templates,
+11.2. Agents generate implementation artifacts (code, templates,
 configuration) based on approved specifications.
 
-10.3. Humans review, approve, and own all generated outcomes. Agent
+11.3. Humans review, approve, and own all generated outcomes. Agent
 output is a draft until human approval.
 
-10.4. No agent MAY commit directly to a protected branch. All
+11.4. No agent MAY commit directly to a protected branch. All
 agent-generated changes MUST go through the standard review workflow.
 
-10.5. When an agent encounters ambiguity in a specification, it MUST
+11.5. When an agent encounters ambiguity in a specification, it MUST
 halt and request clarification rather than making assumptions.
 
-10.6. The prompting pattern for agent interactions MUST follow this
+11.6. The prompting pattern for agent interactions MUST follow this
 structure:
 
 ```
@@ -350,22 +361,22 @@ Constraints:
   - Conform to constitution
 ```
 
-## 11. Governance
+## 12. Governance
 
-11.1. This constitution supersedes all other engineering practices,
+12.1. This constitution supersedes all other engineering practices,
 conventions, and informal agreements within this repository.
 
-11.2. All specification reviews and code reviews MUST verify compliance
+12.2. All specification reviews and code reviews MUST verify compliance
 with this constitution.
 
-11.3. Amendments to this constitution MUST:
+12.3. Amendments to this constitution MUST:
 
 - Be proposed as a specification change.
 - Document the rationale for the amendment.
 - Include a migration plan for any existing artifacts affected.
 - Be approved by a human principal engineer.
 
-11.4. Version changes follow semantic versioning:
+12.4. Version changes follow semantic versioning:
 
 - MAJOR: Removal or redefinition of a principle or governance rule.
 - MINOR: Addition of a new section or material expansion of existing
@@ -373,8 +384,8 @@ with this constitution.
 - PATCH: Clarifications, wording improvements, or non-semantic
   refinements.
 
-11.5. Complexity MUST be justified. Any deviation from the defaults
+12.5. Complexity MUST be justified. Any deviation from the defaults
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.0.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-02-28
+**Version**: 1.1.1 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02

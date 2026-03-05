@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-02-28
+**Last Updated**: 2026-03-02
 **Governing Specs**: `specs/system.md`, `specs/constitution.md`
 
 ---
@@ -76,7 +76,7 @@ carries the domain-specific payload.
 ```json
 {
   "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "jobType": "move-file",
+  "jobType": "move",
   "source": "/api/files/move",
   "completedAt": "2026-02-28T14:30:45.000Z",
   "duration": "PT45S",
@@ -94,8 +94,7 @@ carries the domain-specific payload.
 |                  |        |          | `jobId` from the originating `JobCreated`      |
 |                  |        |          | event.                                         |
 | `jobType`        | string | MUST     | The file operation that was executed. One of:  |
-|                  |        |          | `move-file`, `move-folder`, `create-file`,     |
-|                  |        |          | `upload-file`, `delete-file`.                  |
+|                  |        |          | `move`, `create`, `upload`, `delete`.          |
 | `source`         | string | MUST     | The API endpoint that originated the job.      |
 | `completedAt`    | string | MUST     | ISO 8601 UTC timestamp of completion.          |
 | `duration`       | string | MUST     | ISO 8601 duration of the operation             |
@@ -110,39 +109,34 @@ carries the domain-specific payload.
 Each `jobType` defines a result shape describing what the operation
 produced.
 
-#### `move-file`
+#### `move`
 
-| Field              | Type    | Required | Description                      |
-| ------------------ | ------- | -------- | -------------------------------- |
-| `destinationPath`  | string  | MUST     | Final path of the moved file.    |
-| `bytesProcessed`   | integer | MAY      | Size of the file in bytes.       |
+| Field              | Type    | Required | Description                            |
+| ------------------ | ------- | -------- | -------------------------------------- |
+| `destinationPath`  | string  | MUST     | Final path of the moved file or folder.|
+| `bytesProcessed`   | integer | MAY      | Size in bytes (when target is a file). |
+| `itemCount`        | integer | MAY      | Number of items moved (when target is  |
+|                    |         |          | a folder).                             |
 
-#### `move-folder`
-
-| Field              | Type    | Required | Description                      |
-| ------------------ | ------- | -------- | -------------------------------- |
-| `destinationPath`  | string  | MUST     | Final path of the moved folder.  |
-| `itemCount`        | integer | MAY      | Number of items moved.           |
-
-#### `create-file`
+#### `create`
 
 | Field              | Type    | Required | Description                      |
 | ------------------ | ------- | -------- | -------------------------------- |
 | `path`             | string  | MUST     | Path of the created file.        |
 | `bytesWritten`     | integer | MAY      | Size of the created file.        |
 
-#### `upload-file`
+#### `upload`
 
 | Field              | Type    | Required | Description                      |
 | ------------------ | ------- | -------- | -------------------------------- |
 | `destinationPath`  | string  | MUST     | Final path of the uploaded file. |
 | `bytesUploaded`    | integer | MAY      | Size of the uploaded file.       |
 
-#### `delete-file`
+#### `delete`
 
-| Field              | Type    | Required | Description                      |
-| ------------------ | ------- | -------- | -------------------------------- |
-| `path`             | string  | MUST     | Path of the deleted file.        |
+| Field              | Type    | Required | Description                             |
+| ------------------ | ------- | -------- | --------------------------------------- |
+| `path`             | string  | MUST     | Path of the deleted file or folder.     |
 
 ## 5. Idempotency
 
@@ -221,7 +215,7 @@ Any consumer subscribing to `JobCompleted` MUST:
   "dataVersion": "1.0",
   "data": {
     "jobId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "jobType": "move-file",
+    "jobType": "move",
     "source": "/api/files/move",
     "completedAt": "2026-02-28T14:30:45.000Z",
     "duration": "PT45S",
