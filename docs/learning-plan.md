@@ -5,7 +5,7 @@
 This plan teaches spec-driven development by building a real application
 from scratch — a portal-based job processing system backed by Azure
 services. You will work through the full GitHub Spec Kit pipeline
-(constitution → specify → clarify → checklist → plan → tasks → implement)
+(constitution → specify → clarify → checklist → plan → tasks → analyze → implement)
 using AI-assisted agents at every step. By the end, you will have both
 mastered the methodology and shipped a functional system. The plan is
 designed to be completed in **1–2 working days** with Copilot assistance.
@@ -34,7 +34,7 @@ the same understanding of both the methodology and the system architecture.
 | 2 | [Custom Copilot Agents](#phase-2--custom-copilot-agents) | Build or select domain agents before feature work | ⬚ Not Started |
 | 3 | [System Specification](#phase-3--system-specification) | Architecture, actors, data flow | ✅ Done |
 | 4 | [Event Specifications](#phase-4--event-specifications) | Integration contracts between layers | ✅ Done |
-| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → implement → review | 🔄 In Progress |
+| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → analyze → implement → review | 🔄 In Progress |
 | 5a | [Squad (Optional)](#phase-5a--squad-multi-agent-implementation-optional) | Parallel multi-agent implementation with persistent decisions | ⬚ Not Started |
 | 6 | [Infrastructure](#phase-6--infrastructure-specification-and-build) | Azure resource specs + Bicep generation | ⬚ Not Started |
 | 7 | [Brownfield Evolution](#phase-7--brownfield-evolution) | Extend APIs with REST operations in an existing codebase | ⬚ Not Started |
@@ -641,7 +641,7 @@ Each feature follows the complete pipeline on its own branch:
 | 4. Plan | `speckit.plan` | Generates a technical plan: research, data model, API contracts, ADRs |
 | 5. Tasks | `speckit.tasks` | Produces an ordered list of implementation tasks with prerequisites |
 | 6. Scaffold | Manual | Create the project shell and install dependencies needed for this feature |
-| 7. Implement | **Squad** | Squad’s coordinator routes tasks to agents in parallel — backend, tester, and scribe work simultaneously |
+| 7. Implement | `@speckit.implement` | Default path — generate code from the spec, plan, and tasks. Optional upgrade: use Squad from Phase 5a for coordinated multi-agent implementation and review. |
 | 8. Review | `@quality-engineer` + `@principal-engineer` | Review against spec and architecture |
 | 9. Merge | Manual | Commit all artifacts and merge to main |
 
@@ -775,7 +775,7 @@ Fix findings before proceeding to the next feature.
 
 ### What You Should Learn
 
-The `specify → clarify → checklist → plan → tasks → squad implement → review`
+The `specify → clarify → checklist → plan → tasks → implement → review`
 pipeline is the complete spec-driven development workflow. By
 implementing each feature immediately after specifying it, you:
 
@@ -783,9 +783,9 @@ implementing each feature immediately after specifying it, you:
    implementation reveals it immediately, not 5 specs later.
 2. **Build incrementally** — each merge delivers working code that
    the next feature can build on.
-3. **Learn multi-agent orchestration** — Squad's parallel execution,
-   decision logging, and crash recovery teach you how AI teams
-   coordinate at scale.
+3. **Learn the upgrade path to multi-agent orchestration** — start
+   with `@speckit.implement`, then switch to Squad when you want
+   parallel execution, decision logging, and crash recovery.
 4. **Learn the review workflow** — `@quality-engineer` and
    `@principal-engineer` catch issues that raw implementation misses.
 5. **Practice cross-artifact analysis** — running `@speckit.analyze`
@@ -797,7 +797,9 @@ implementing each feature immediately after specifying it, you:
 - Interpret a checklist failure and fix the underlying spec, not just the symptom
 - Explain why the plan’s ADR document exists and what it prevents
 - Use `@speckit.analyze` to catch a cross-spec contradiction
-- Hand a task list to Squad and monitor parallel agent execution
+- Explain the default `@speckit.implement` path and when to upgrade to Squad
+- Use the Squad upgrade path with a prompt like:
+   `Team, implement the file-workers feature. Spec: specs/worker/file-workers.spec.md Plan: specs/worker/file-workers/plan.md Tasks: specs/worker/file-workers/tasks.md`
 - Read `.squad/decisions.md` and trace an implementation choice back to its spec
 - Resume a Squad session after a crash
 - Explain the difference between Spec Kit agents (specification) and Squad agents (implementation)

@@ -13,15 +13,35 @@ Youtube video on Squad - https://www.youtube.com/watch?v=nHZC-tl_ado&t=147s
 
 ---
 
+## How This Fits the Learning Plan
+
+Use this document as the **Phase 5a optional upgrade path** from
+[docs/learning-plan.md](docs/learning-plan.md). The default learning
+plan still uses `@speckit.implement` for Step 7. Switch to Squad when
+you want persistent decisions, parallel specialist review, and a team
+orchestration layer on top of the standard Spec Kit pipeline.
+
+In practice, the workflow is:
+
+1. Finish Phase 0 setup and initialize Squad.
+2. Run the normal Spec Kit flow through `specify → clarify → checklist → plan → tasks`.
+3. Use this document to hand implementation and review coordination to Squad.
+4. Run `@speckit.analyze` before merging back to `main`.
+
+---
+
 ## Setup
 
 ### 1. Install Squad
 
 ```bash
 cd ~/projects/pubsub-learn
-npm install -g @bradygaster/squad-cli
+npm install --save-dev @bradygaster/squad-cli
 npx squad init
 ```
+
+If you prefer a global install, `npm install -g @bradygaster/squad-cli`
+also works.
 
 This creates:
 - `.github/agents/squad.agent.md` — the coordinator agent
@@ -33,7 +53,7 @@ This creates:
 gh auth login
 ```
 
-Required for GitHub Issues, PRs, and Ralph (the work monitor).
+Required for GitHub Issues and PRs integration.
 
 ### 3. Open Copilot and Form Your Team
 
@@ -111,6 +131,7 @@ repository. The following agents are already installed in
 | **Lead** | `principal-software-engineer.agent.md` | [awesome-copilot](https://github.com/github/awesome-copilot/blob/main/agents/principal-software-engineer.agent.md) | All — coordinates, reviews architecture, breaks ties |
 | **Spec Writer** | `speckit.specify.agent.md` | Spec Kit (built-in) | Steps 1–5 — produces specs, plans, tasks |
 | **API Reviewer** | `api-architect.agent.md` | [awesome-copilot](https://github.com/github/awesome-copilot/blob/main/agents/api-architect.agent.md) | Steps 1–5 — validates contracts, REST patterns |
+| **C# Expert** | `CSharpExpert.agent.md` | Local repo agent | Step 6 — validates .NET patterns, async, DI, and logging |
 | **Cloud Architect** | `azure-principal-architect.agent.md` | [awesome-copilot](https://github.com/github/awesome-copilot/blob/main/agents/azure-principal-architect.agent.md) | Steps 4–6 — validates Azure patterns, infrastructure alignment |
 | **React Engineer** | `expert-react-frontend-engineer.agent.md` | [awesome-copilot](https://github.com/github/awesome-copilot/blob/main/agents/expert-react-frontend-engineer.agent.md) | Portal UI feature only |
 | **Quality Gate** | `gilfoyle.agent.md` | [awesome-copilot](https://github.com/github/awesome-copilot/blob/main/agents/gilfoyle.agent.md) | Steps 5–6 — brutal final code review |
@@ -137,6 +158,7 @@ installed agents:
 Route all spec writing to @speckit.specify
 Route architecture reviews to @principal-software-engineer
 Route all API contract reviews to @api-architect
+Route all C# implementation reviews to @CSharpExpert
 Route all Azure and infrastructure reviews to @azure-principal-architect
 Route all React/frontend work to @expert-react-frontend-engineer
 @gilfoyle reviews all tasks and implementation before merge
@@ -150,17 +172,17 @@ These rules persist in `.squad/routing.md`.
 ## The Pipeline
 
 ```
-Step 1: SPECIFY ─── Beast Mode produces → Panel reviews → Consensus
+Step 1: SPECIFY ─── @speckit.specify produces → @api-architect + @principal-software-engineer review
     │
-Step 2: CLARIFY ─── Beast Mode + Panel identify ambiguities → Resolve
+Step 2: CLARIFY ─── @speckit.clarify identifies ambiguities → reviewers validate resolutions
     │
-Step 3: CHECKLIST ── speckit.checklist validates → Panel reviews findings
+Step 3: CHECKLIST ── @speckit.checklist validates → @principal-software-engineer confirms findings
     │
-Step 4: PLAN ────── Beast Mode produces → Panel reviews → Consensus
+Step 4: PLAN ────── @speckit.plan produces → architecture/API/cloud review → Consensus
     │
-Step 5: TASKS ───── Beast Mode produces → Gilfoyle reviews → Consensus
+Step 5: TASKS ───── @speckit.tasks produces → @principal-software-engineer + @gilfoyle review
     │
-Step 6: IMPLEMENT ── speckit.implement produces → Gilfoyle final review
+Step 6: IMPLEMENT ── Squad coordinates implementation → @CSharpExpert + @gilfoyle review
 ```
 
 ---
@@ -326,22 +348,23 @@ Spec: specs/worker/file-workers.spec.md
 Plan: specs/worker/file-workers/plan.md
 Tasks: specs/worker/file-workers/tasks.md
 
-Spec Writer: generate the implementation code following the task list.
+@speckit.implement: generate the implementation code following the
+task list.
 
-C# Expert: review all generated code. Are async/await patterns
+@CSharpExpert: review all generated code. Are async/await patterns
 correct? Is DI used properly? Are nullable reference types respected?
 Is structured logging via ILogger present?
 
-Quality Gate: final review. Be devastating. Is there anything that
+@gilfoyle: final review. Be devastating. Is there anything that
 would make Alan Turing cry? Race conditions? Memory leaks? Does the
 code actually match the spec or did the agent hallucinate?
 ```
 
-Squad fans out — the Spec Writer implements while the Scribe logs
-decisions. When code is ready, C# Expert and Quality Gate review
+Squad fans out — the implementation is coordinated while the Scribe logs
+decisions. When code is ready, @CSharpExpert and @gilfoyle review
 in parallel.
 
-**Consensus gate**: C# Expert approves AND Quality Gate doesn't
+**Consensus gate**: @CSharpExpert approves AND @gilfoyle doesn't
 veto. Fix findings and re-run until clean.
 
 After implementation passes review:
@@ -382,25 +405,25 @@ Team, review specs/worker/file-workers.spec.md for ambiguity.
 ...
 (Spec Writer identifies issues. Lead + API Reviewer validate fixes.)
 
-# 3. Checklist — Spec Kit validates, Lead reviews
+# 3. Checklist — Spec Kit validates, @principal-software-engineer reviews
 @speckit.checklist Validate specs/worker/file-workers.spec.md...
-Lead, review the checklist results...
-(All items pass. Lead confirms no false passes.)
+@principal-software-engineer, review the checklist results...
+(All items pass. @principal-software-engineer confirms no false passes.)
 
 # 4. Plan — Team produces and reviews the plan
 Team, generate the implementation plan for File Workers.
 ...
-(Spec Writer produces. Lead + API Reviewer + C# Expert review.)
+(Spec Writer produces. @principal-software-engineer + @api-architect + @azure-principal-architect review.)
 
-# 5. Tasks — Team produces, Quality Gate reviews
+# 5. Tasks — Team produces, reviewers challenge the task order
 Team, generate the ordered task list for File Workers.
 ...
-(Spec Writer produces. Lead + Quality Gate review.)
+(Spec Writer produces. @principal-software-engineer + @gilfoyle review.)
 
-# 6. Implement — Team builds, Quality Gate reviews
+# 6. Implement — Team builds, @CSharpExpert and @gilfoyle review
 Team, implement the File Workers feature.
 ...
-(Spec Writer implements. C# Expert + Quality Gate review.)
+(@speckit.implement produces code. @CSharpExpert + @gilfoyle review.)
 
 # 7. Cross-artifact analysis
 @speckit.analyze Perform cross-artifact analysis on all specs.
@@ -428,15 +451,15 @@ Who worked:
 - Spec Writer produced the technical plan
 - Lead approved architecture alignment
 - API Reviewer approved contracts
-- C# Expert requested changes to data model mapping
+- @CSharpExpert requested changes to data model mapping
 
 Key decisions:
 - Azure Functions EventGrid trigger for all 4 job types
 - Polly retry with exponential backoff for Redis state updates
 - SQL persistence uses Dapper (read-only for Jobs Service)
 
-Status: Waiting for C# Expert's data model changes to be applied.
-Next: Re-run C# Expert review after changes.
+Status: Waiting for @CSharpExpert's data model changes to be applied.
+Next: Re-run @CSharpExpert review after changes.
 ```
 
 ### Viewing Decisions
@@ -455,7 +478,7 @@ dedicated Function trigger, not a single shared trigger.
 **Why:** Matches the spec's 1:1 endpoint-to-jobType pattern.
 
 ### 2026-03-06: Polly retry owned by Worker, not Jobs Service
-**By:** C# Expert
+**By:** @CSharpExpert
 **What:** The Jobs Service does NOT retry internally. Workers
 configure Polly with exponential backoff per system.md §7.2.
 **Why:** Clarification from jobs-service spec session 2026-03-04.
