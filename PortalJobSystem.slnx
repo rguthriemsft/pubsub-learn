@@ -1,0 +1,37 @@
+<Solution>
+  <Folder Name="/aspire/">
+    <Folder Name="/aspire/AppHost/">
+      <Project Path="aspire/AppHost/PortalJobSystem.AppHost.csproj" />
+    </Folder>
+    <Folder Name="/aspire/ServiceDefaults/">
+      <Project Path="aspire/ServiceDefaults/PortalJobSystem.ServiceDefaults.csproj" />
+    </Folder>
+  </Folder>
+  <Folder Name="/backend/" />
+  <Folder Name="/backend/api/">
+    <Project Path="backend/api/FileOperationsApi.csproj" />
+  </Folder>
+  <Folder Name="/shared/" />
+  <Folder Name="/shared/JobsService/">
+    <Project Path="shared/JobsService/PortalJobSystem.JobsService.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/contract/" />
+  <Folder Name="/tests/contract/FileOperations/">
+    <Project Path="tests/contract/FileOperations/FileOperations.Contract.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/" />
+  <Folder Name="/tests/integration/FileOperations/">
+    <Project Path="tests/integration/FileOperations/FileOperations.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/JobsService/">
+    <Project Path="tests/integration/JobsService/PortalJobSystem.JobsService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/unit/" />
+  <Folder Name="/tests/unit/FileOperations/">
+    <Project Path="tests/unit/FileOperations/FileOperations.Unit.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/unit/JobsService/">
+    <Project Path="tests/unit/JobsService/PortalJobSystem.JobsService.UnitTests.csproj" />
+  </Folder>
+</Solution>
