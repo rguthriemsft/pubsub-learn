@@ -1,6 +1,93 @@
+using System.Text.Json;
+using FastEndpoints;
+using FastEndpoints.Swagger;
+using FileOperationsApi.Middleware;
+using FileOperationsApi.Services;
+using PortalJobSystem.JobsService;
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddFastEndpoints();
+builder.Services.SwaggerDocument();
+
+// Jobs Service — use mock until real Redis/SQL infrastructure is connected
+builder.Services.AddScoped<IJobsService, MockJobsService>();
+
+// Event Grid publisher — use mock client for now (no real endpoint configured)
+builder.Services.AddSingleton<IEventGridPublisher, EventGridPublisher>(sp =>
+{
+    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"] ?? "https://localhost";
+    var key = builder.Configuration["EventGrid:TopicKey"] ?? "not-configured";
+    var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
+        new Uri(endpoint),
+        new Azure.AzureKeyCredential(key));
+    return new EventGridPublisher(client);
+});
+
+// Suppress X-Powered-By header
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+});
+
 var app = builder.Build();
 
-app.MapGet("/", () => "Hello World!");
+// Cache-Control: no-store for error responses
+app.Use(async (context, next) =>
+{
+    await next();
+
+    if (context.Response.StatusCode >= 400)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+    }
+});
+
+// Global exception handler for malformed JSON (spec §5.6)
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var exceptionFeature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
+        if (exceptionFeature?.Error is JsonException or BadHttpRequestException)
+        {
+            context.Response.StatusCode = 400;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                title = "Malformed Request Body",
+                status = 400,
+                errors = new Dictionary<string, string[]>
+                {
+                    ["$"] = ["The JSON request body could not be parsed."]
+                }
+            });
+        }
+        else
+        {
+            context.Response.StatusCode = 500;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                type = "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+                title = "Internal Server Error",
+                status = 500
+            });
+        }
+    });
+});
+
+app.UseFastEndpoints(c =>
+{
+    c.Errors.UseProblemDetails();
+    c.Endpoints.Configurator = ep =>
+    {
+        ep.PreProcessor<ContentTypePreProcessor>(Order.Before);
+        ep.PreProcessor<EmptyBodyPreProcessor>(Order.Before);
+    };
+});
+
+app.UseSwaggerGen();
 
 app.Run();

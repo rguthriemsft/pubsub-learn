@@ -13,4 +13,8 @@
     <PackageReference Include="FastEndpoints.Swagger" Version="8.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\JobsService\PortalJobSystem.JobsService.csproj" />
+  </ItemGroup>
+
 </Project>
