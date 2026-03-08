@@ -200,7 +200,7 @@ public sealed class UpdateStateAsyncTests
         await _sut.UpdateStateAsync(jobId, JobState.Processing);
 
         var infoEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Information));
+            _testLogger.Entries, e => e.Level == LogLevel.Information);
         Assert.Contains("Submitted", infoEntry.Message);
         Assert.Contains("Processing", infoEntry.Message);
         Assert.Contains(jobId.ToString(), infoEntry.Message);
@@ -218,7 +218,7 @@ public sealed class UpdateStateAsyncTests
             () => _sut.UpdateStateAsync(jobId, JobState.Completed));
 
         var warningEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+            _testLogger.Entries, e => e.Level == LogLevel.Warning);
         Assert.Contains("Submitted", warningEntry.Message);
         Assert.Contains("Completed", warningEntry.Message);
         Assert.Contains(jobId.ToString(), warningEntry.Message);
@@ -236,7 +236,7 @@ public sealed class UpdateStateAsyncTests
             () => _sut.UpdateStateAsync(jobId, JobState.Processing));
 
         var warningEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+            _testLogger.Entries, e => e.Level == LogLevel.Warning);
         Assert.Contains("Completed", warningEntry.Message);
         Assert.Contains("Processing", warningEntry.Message);
     }
@@ -253,7 +253,7 @@ public sealed class UpdateStateAsyncTests
             () => _sut.UpdateStateAsync(jobId, JobState.Submitted));
 
         var warningEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+            _testLogger.Entries, e => e.Level == LogLevel.Warning);
         Assert.Contains("Failed", warningEntry.Message);
         Assert.Contains("Submitted", warningEntry.Message);
     }

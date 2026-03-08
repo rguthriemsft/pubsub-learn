@@ -7,6 +7,10 @@
     <IsPackable>true</IsPackable>
     <PackageId>PortalJobSystem.JobsService</PackageId>
     <Version>1.0.0</Version>
+    <Description>Manages job lifecycle state in Redis with SQL read fallback. Provides state machine enforcement, optimistic concurrency via WATCH/MULTI/EXEC, and structured logging.</Description>
+    <Authors>PortalJobSystem Contributors</Authors>
+    <PackageTags>jobs;redis;state-machine;pubsub</PackageTags>
+    <RepositoryUrl>https://github.com/portal-job-system/pubsub-learn</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>

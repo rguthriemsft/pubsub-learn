@@ -90,7 +90,7 @@ public sealed class TryDeleteAsyncTests
         await _sut.TryDeleteAsync(jobId);
 
         var infoEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Information));
+            _testLogger.Entries, e => e.Level == LogLevel.Information);
         Assert.Contains(jobId.ToString(), infoEntry.Message);
         Assert.Contains("Deleted", infoEntry.Message);
     }
@@ -106,7 +106,7 @@ public sealed class TryDeleteAsyncTests
         await _sut.TryDeleteAsync(jobId);
 
         var infoEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Information));
+            _testLogger.Entries, e => e.Level == LogLevel.Information);
         Assert.Contains(jobId.ToString(), infoEntry.Message);
         Assert.Contains("not found", infoEntry.Message);
     }
@@ -122,7 +122,7 @@ public sealed class TryDeleteAsyncTests
         await _sut.TryDeleteAsync(jobId);
 
         var errorEntry = Assert.Single(
-            _testLogger.Entries.Where(e => e.Level == LogLevel.Error));
+            _testLogger.Entries, e => e.Level == LogLevel.Error);
         Assert.Contains(jobId.ToString(), errorEntry.Message);
     }
 
