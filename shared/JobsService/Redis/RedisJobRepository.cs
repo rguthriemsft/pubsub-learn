@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PortalJobSystem.JobsService.Exceptions;
 using PortalJobSystem.JobsService.Models;
 using StackExchange.Redis;
 
@@ -63,26 +64,80 @@ internal sealed class RedisJobRepository
     }
 
     /// <summary>
-    /// Reads a job record from Redis by ID.
+    /// Reads a job record from Redis by ID. Returns null if the key does not exist.
     /// </summary>
-    internal Task<JobRecord?> GetAsync(
+    internal async Task<JobRecord?> GetAsync(
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var db = _multiplexer.GetDatabase();
+        var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
+
+        var entries = await db.HashGetAllAsync(key);
+        if (entries.Length == 0)
+            return null;
+
+        return MapToJobRecord(entries);
     }
 
     /// <summary>
     /// Updates job state in Redis using WATCH/MULTI/EXEC optimistic locking.
+    /// Retries up to <see cref="RedisConstants.MaxWatchRetries"/> times on conflict.
     /// </summary>
-    internal Task UpdateStateAsync(
+    internal async Task UpdateStateAsync(
         Guid jobId,
-        JobState currentState,
         JobState newState,
         object? stateData,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
+
+        for (var attempt = 1; attempt <= RedisConstants.MaxWatchRetries; attempt++)
+        {
+            var db = _multiplexer.GetDatabase();
+
+            var currentStateValue = await db.HashGetAsync(key, "state");
+            if (currentStateValue.IsNullOrEmpty)
+                throw new KeyNotFoundException($"Job {jobId} not found in Redis.");
+
+            var currentState = Enum.Parse<JobState>(currentStateValue.ToString());
+
+            if (!StateMachine.IsValidTransition(currentState, newState))
+                throw new InvalidStateTransitionException(jobId, currentState, newState);
+
+            var now = DateTimeOffset.UtcNow;
+            var fields = new List<HashEntry>
+            {
+                new("state", newState.ToString()),
+                new("updatedAt", now.ToString("O"))
+            };
+
+            if (newState is JobState.Completed)
+            {
+                fields.Add(new HashEntry("completedAt", now.ToString("O")));
+                if (stateData is not null)
+                    fields.Add(new HashEntry("result", JsonSerializer.Serialize(stateData)));
+            }
+            else if (newState is JobState.Failed)
+            {
+                fields.Add(new HashEntry("failedAt", now.ToString("O")));
+                if (stateData is not null)
+                    fields.Add(new HashEntry("error", JsonSerializer.Serialize(stateData)));
+            }
+
+            var tran = db.CreateTransaction();
+            tran.AddCondition(Condition.HashEqual(key, "state", currentState.ToString()));
+            _ = tran.HashSetAsync(key, [.. fields]);
+            _ = tran.KeyExpireAsync(key, _ttl);
+
+            var committed = await tran.ExecuteAsync();
+            if (committed)
+                return;
+
+            // Transaction failed due to concurrent modification — retry
+        }
+
+        throw new ConcurrentStateTransitionException(jobId, RedisConstants.MaxWatchRetries);
     }
 
     /// <summary>
@@ -93,5 +148,35 @@ internal sealed class RedisJobRepository
         CancellationToken cancellationToken = default)
     {
         throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Maps Redis Hash entries to a <see cref="JobRecord"/>.
+    /// </summary>
+    internal static JobRecord MapToJobRecord(HashEntry[] entries)
+    {
+        var dict = entries.ToDictionary(
+            e => e.Name.ToString(),
+            e => e.Value.ToString());
+
+        return new JobRecord
+        {
+            JobId = Guid.Parse(dict["jobId"]),
+            JobType = dict["jobType"],
+            State = Enum.Parse<JobState>(dict["state"]),
+            Parameters = JsonDocument.Parse(dict["parameters"]).RootElement,
+            CorrelationId = Guid.Parse(dict["correlationId"]),
+            CreatedAt = DateTimeOffset.Parse(dict["createdAt"]),
+            UpdatedAt = DateTimeOffset.Parse(dict["updatedAt"]),
+            CompletedAt = dict.TryGetValue("completedAt", out var ca) && !string.IsNullOrEmpty(ca)
+                ? DateTimeOffset.Parse(ca) : null,
+            FailedAt = dict.TryGetValue("failedAt", out var fa) && !string.IsNullOrEmpty(fa)
+                ? DateTimeOffset.Parse(fa) : null,
+            Result = dict.TryGetValue("result", out var r) && !string.IsNullOrEmpty(r)
+                ? JsonDocument.Parse(r).RootElement : null,
+            Error = dict.TryGetValue("error", out var e) && !string.IsNullOrEmpty(e)
+                ? JsonDocument.Parse(e).RootElement : null,
+            Source = RedisConstants.RedisSource
+        };
     }
 }

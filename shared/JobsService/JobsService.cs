@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using PortalJobSystem.JobsService.Exceptions;
 using PortalJobSystem.JobsService.Models;
 using PortalJobSystem.JobsService.Redis;
 using PortalJobSystem.JobsService.Sql;
@@ -43,21 +45,39 @@ internal sealed class JobsService : IJobsService
     }
 
     /// <inheritdoc />
-    public Task<JobRecord?> GetJobAsync(
+    public async Task<JobRecord?> GetJobAsync(
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var record = await _redis.GetAsync(jobId, cancellationToken);
+        if (record is not null)
+        {
+            _logger.LogInformation("Read job {JobId} from Redis", jobId);
+            return record;
+        }
+
+        record = await _sql.GetAsync(jobId, cancellationToken);
+        if (record is not null)
+        {
+            _logger.LogInformation("Read job {JobId} from SQL fallback", jobId);
+            return record;
+        }
+
+        _logger.LogInformation("Job {JobId} not found in Redis or SQL", jobId);
+        return null;
     }
 
     /// <inheritdoc />
-    public Task UpdateStateAsync(
+    public async Task UpdateStateAsync(
         Guid jobId,
         JobState newState,
         object? stateData = null,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        await _redis.UpdateStateAsync(jobId, newState, stateData, cancellationToken);
+        _logger.LogInformation(
+            "Updated job {JobId} state to {NewState}",
+            jobId, newState);
     }
 
     /// <inheritdoc />
