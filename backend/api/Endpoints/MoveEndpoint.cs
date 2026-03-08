@@ -37,28 +37,34 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
         Post("/move");
         Group<FileOperationsGroup>();
         AllowAnonymous();
+        Summary(s =>
+        {
+            s.Summary = "Move a file";
+            s.Description = "Moves a file from source path to destination path. Creates an asynchronous job and returns 202 Accepted with a status URL.";
+            s.ExampleRequest = new MoveRequest("/documents/report.pdf", "/archive/report.pdf");
+            s.Response<JobAcceptedResponse>(202, "Job accepted and queued for processing.");
+            s.Response(400, "Validation error — see errors object for details.");
+        });
     }
 
     /// <inheritdoc />
     public override async Task HandleAsync(MoveRequest req, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        var headerCorrelationId = ExtractCorrelationId();
-        var correlationId = headerCorrelationId ?? Guid.NewGuid();
+        var correlationId = (string)HttpContext.Items["CorrelationId"]!;
         var parameters = new { sourcePath = req.SourcePath, destinationPath = req.DestinationPath };
 
         Guid jobId;
         try
         {
-            jobId = await _jobsService.CreateJobAsync("move", parameters, correlationId, ct);
+            jobId = await _jobsService.CreateJobAsync("move", parameters, Guid.Parse(correlationId), ct);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to create job — JobType={JobType}, CorrelationId={CorrelationId}", "move", correlationId);
+            _logger.LogError(ex, "Failed to create job — JobType={JobType}", "move");
             throw;
         }
 
-        var eventCorrelationId = headerCorrelationId ?? jobId;
         var eventGridEvent = new EventGridEvent(
             $"/jobs/{jobId}",
             "PortalJobSystem.Jobs.JobCreated",
@@ -71,7 +77,7 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
                 submittedAt = DateTimeOffset.UtcNow,
                 submittedBy = "portal-user",
                 parameters,
-                correlationId = eventCorrelationId.ToString()
+                correlationId
             }));
 
         try
@@ -107,13 +113,5 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
         {
             _logger.LogError(cleanupEx, "Best-effort job cleanup also failed — JobId={JobId}", jobId);
         }
-    }
-
-    private Guid? ExtractCorrelationId()
-    {
-        var header = HttpContext.Request.Headers["X-Correlation-ID"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(header) && Guid.TryParse(header, out var parsed))
-            return parsed;
-        return null;
     }
 }

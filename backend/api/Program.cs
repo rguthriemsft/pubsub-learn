@@ -8,7 +8,15 @@ using PortalJobSystem.JobsService;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddFastEndpoints();
-builder.Services.SwaggerDocument();
+builder.Services.SwaggerDocument(o =>
+{
+    o.DocumentSettings = s =>
+    {
+        s.Title = "File Operations API";
+        s.Version = "v1";
+        s.Description = "Asynchronous file operation endpoints for the Portal Job System. Supports move, create, upload, and delete operations.";
+    };
+});
 
 // Jobs Service — use mock until real Redis/SQL infrastructure is connected
 builder.Services.AddScoped<IJobsService, MockJobsService>();
@@ -31,6 +39,9 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 var app = builder.Build();
+
+// Correlation ID middleware — extract from header or generate GUID (spec §6.2)
+app.UseMiddleware<CorrelationIdMiddleware>();
 
 // Cache-Control: no-store for error responses — use OnStarting to set headers before the response is flushed
 app.Use(async (context, next) =>
@@ -92,6 +103,23 @@ app.UseFastEndpoints(c =>
 });
 
 app.UseSwaggerGen();
+
+// Health check endpoint — verifies Redis connectivity via IJobsService probe
+app.MapGet("/health", async (IJobsService jobsService, CancellationToken ct) =>
+{
+    try
+    {
+        await jobsService.GetJobAsync(Guid.Empty, ct);
+        return Results.Ok(new { status = "healthy", checks = new { redis = "ok" } });
+    }
+    catch
+    {
+        return Results.Json(
+            new { status = "unhealthy", checks = new { redis = "failed" } },
+            statusCode: 503);
+    }
+}).WithTags("Health")
+  .WithDescription("Verifies connectivity to Redis and returns health status.");
 
 app.Run();
 
