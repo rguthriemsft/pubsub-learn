@@ -4,6 +4,7 @@ using PortalJobSystem.JobsService.Exceptions;
 using PortalJobSystem.JobsService.Models;
 using PortalJobSystem.JobsService.Redis;
 using PortalJobSystem.JobsService.Sql;
+using StackExchange.Redis;
 
 namespace PortalJobSystem.JobsService;
 
@@ -49,7 +50,21 @@ internal sealed class JobsService : IJobsService
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
-        var record = await _redis.GetAsync(jobId, cancellationToken);
+        JobRecord? record = null;
+
+        try
+        {
+            record = await _redis.GetAsync(jobId, cancellationToken);
+        }
+        catch (RedisConnectionException ex)
+        {
+            _logger.LogError(ex, "Redis connection failed reading job {JobId}, falling back to SQL", jobId);
+        }
+        catch (RedisTimeoutException ex)
+        {
+            _logger.LogError(ex, "Redis timeout reading job {JobId}, falling back to SQL", jobId);
+        }
+
         if (record is not null)
         {
             _logger.LogInformation("Read job {JobId} from Redis", jobId);
@@ -91,10 +106,25 @@ internal sealed class JobsService : IJobsService
     }
 
     /// <inheritdoc />
-    public Task<bool> TryDeleteAsync(
+    public async Task<bool> TryDeleteAsync(
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        try
+        {
+            var deleted = await _redis.DeleteAsync(jobId, cancellationToken);
+
+            if (deleted)
+                _logger.LogInformation("Deleted job {JobId} from Redis", jobId);
+            else
+                _logger.LogInformation("Job {JobId} not found in Redis for deletion", jobId);
+
+            return deleted;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to delete job {JobId} from Redis", jobId);
+            return false;
+        }
     }
 }

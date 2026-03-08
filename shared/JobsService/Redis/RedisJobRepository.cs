@@ -142,11 +142,14 @@ internal sealed class RedisJobRepository
     /// <summary>
     /// Deletes a job record from Redis. Returns true if the key existed.
     /// </summary>
-    internal Task<bool> DeleteAsync(
+    internal async Task<bool> DeleteAsync(
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var db = _multiplexer.GetDatabase();
+        var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
+
+        return await db.KeyDeleteAsync(key);
     }
 
     /// <summary>
