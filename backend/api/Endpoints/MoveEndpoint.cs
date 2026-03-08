@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
 using FileOperationsApi.Services;
@@ -51,7 +52,7 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
     public override async Task HandleAsync(MoveRequest req, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        var correlationId = (string)HttpContext.Items["CorrelationId"]!;
+        var correlationId = HttpContext.GetCorrelationId();
         var parameters = new { sourcePath = req.SourcePath, destinationPath = req.DestinationPath };
 
         Guid jobId;

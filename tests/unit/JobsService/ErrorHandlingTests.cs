@@ -13,6 +13,7 @@ public sealed class ErrorHandlingTests
 {
     private readonly IConnectionMultiplexer _multiplexer;
     private readonly IDatabase _database;
+    private readonly ITransaction _transaction;
     private readonly TestLogger<PortalJobSystem.JobsService.JobsService> _testLogger;
     private readonly IJobsService _sut;
 
@@ -20,7 +21,10 @@ public sealed class ErrorHandlingTests
     {
         _multiplexer = Substitute.For<IConnectionMultiplexer>();
         _database = Substitute.For<IDatabase>();
+        _transaction = Substitute.For<ITransaction>();
         _multiplexer.GetDatabase(Arg.Any<int>(), Arg.Any<object?>()).Returns(_database);
+        _database.CreateTransaction(Arg.Any<object?>()).Returns(_transaction);
+        _transaction.ExecuteAsync(Arg.Any<CommandFlags>()).Returns(true);
 
         var redisRepo = new RedisJobRepository(_multiplexer, new RedisJobRepository.Options(24));
         var sqlReader = new SqlJobFallbackReader(new SqlJobFallbackReader.Options("Server=fake"));
@@ -32,7 +36,7 @@ public sealed class ErrorHandlingTests
     [Fact]
     public async Task CreateJobAsync_RedisConnectionFailure_PropagatesException()
     {
-        _database.HashSetAsync(Arg.Any<RedisKey>(), Arg.Any<HashEntry[]>(), Arg.Any<CommandFlags>())
+        _transaction.ExecuteAsync(Arg.Any<CommandFlags>())
             .ThrowsAsync(new RedisConnectionException(ConnectionFailureType.UnableToConnect, "Connection refused"));
 
         await Assert.ThrowsAsync<RedisConnectionException>(
@@ -42,7 +46,7 @@ public sealed class ErrorHandlingTests
     [Fact]
     public async Task CreateJobAsync_RedisTimeout_PropagatesException()
     {
-        _database.HashSetAsync(Arg.Any<RedisKey>(), Arg.Any<HashEntry[]>(), Arg.Any<CommandFlags>())
+        _transaction.ExecuteAsync(Arg.Any<CommandFlags>())
             .ThrowsAsync(new RedisTimeoutException("Timeout", CommandStatus.Unknown));
 
         await Assert.ThrowsAsync<RedisTimeoutException>(

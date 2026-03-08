@@ -46,21 +46,36 @@ internal sealed class SqlJobFallbackReader
         if (row is null)
             return null;
 
+        using var parametersDoc = JsonDocument.Parse(row.Parameters);
+        var parametersElement = parametersDoc.RootElement.Clone();
+
+        JsonElement? resultElement = null;
+        if (row.Result is not null)
+        {
+            using var resultDoc = JsonDocument.Parse(row.Result);
+            resultElement = resultDoc.RootElement.Clone();
+        }
+
+        JsonElement? errorElement = null;
+        if (row.Error is not null)
+        {
+            using var errorDoc = JsonDocument.Parse(row.Error);
+            errorElement = errorDoc.RootElement.Clone();
+        }
+
         return new JobRecord
         {
             JobId = row.JobId,
             JobType = row.JobType,
             State = Enum.Parse<JobState>(row.State),
-            Parameters = JsonDocument.Parse(row.Parameters).RootElement,
+            Parameters = parametersElement,
             CorrelationId = row.CorrelationId,
             CreatedAt = row.CreatedAt,
             UpdatedAt = row.UpdatedAt,
             CompletedAt = row.CompletedAt,
             FailedAt = row.FailedAt,
-            Result = row.Result is not null
-                ? JsonDocument.Parse(row.Result).RootElement : null,
-            Error = row.Error is not null
-                ? JsonDocument.Parse(row.Error).RootElement : null,
+            Result = resultElement,
+            Error = errorElement,
             Source = SqlConstants.SqlFallbackSource
         };
     }

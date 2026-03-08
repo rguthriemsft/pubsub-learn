@@ -14,13 +14,17 @@ public sealed class CreateJobAsyncTests
 {
     private readonly IConnectionMultiplexer _multiplexer;
     private readonly IDatabase _database;
+    private readonly ITransaction _transaction;
     private readonly IJobsService _sut;
 
     public CreateJobAsyncTests()
     {
         _multiplexer = Substitute.For<IConnectionMultiplexer>();
         _database = Substitute.For<IDatabase>();
+        _transaction = Substitute.For<ITransaction>();
         _multiplexer.GetDatabase(Arg.Any<int>(), Arg.Any<object?>()).Returns(_database);
+        _database.CreateTransaction(Arg.Any<object?>()).Returns(_transaction);
+        _transaction.ExecuteAsync(Arg.Any<CommandFlags>()).Returns(true);
 
         var redisRepo = new RedisJobRepository(_multiplexer, new RedisJobRepository.Options(24));
         var sqlReader = new SqlJobFallbackReader(new SqlJobFallbackReader.Options("Server=fake"));
@@ -44,7 +48,7 @@ public sealed class CreateJobAsyncTests
 
         var jobId = await _sut.CreateJobAsync("upload", new { file = "test.txt" }, correlationId);
 
-        await _database.Received(1).HashSetAsync(
+        await _transaction.Received(1).HashSetAsync(
             Arg.Is<RedisKey>(k => k.ToString().StartsWith("job:")),
             Arg.Is<HashEntry[]>(entries =>
                 entries.Any(e => e.Name == "state" && e.Value == "Submitted") &&
@@ -62,7 +66,7 @@ public sealed class CreateJobAsyncTests
     {
         await _sut.CreateJobAsync("delete", new { path = "/x" }, Guid.NewGuid());
 
-        var call = _database.ReceivedCalls()
+        var call = _transaction.ReceivedCalls()
             .First(c => c.GetMethodInfo().Name == "KeyExpireAsync");
         var args = call.GetArguments();
         var key = (RedisKey)args[0]!;
@@ -83,7 +87,7 @@ public sealed class CreateJobAsyncTests
 
         await _sut.CreateJobAsync("move", parameters, Guid.NewGuid());
 
-        await _database.Received(1).HashSetAsync(
+        await _transaction.Received(1).HashSetAsync(
             Arg.Any<RedisKey>(),
             Arg.Is<HashEntry[]>(entries =>
                 entries.Any(e =>
@@ -118,7 +122,7 @@ public sealed class CreateJobAsyncTests
 
         var after = DateTimeOffset.UtcNow;
 
-        var call = _database.ReceivedCalls()
+        var call = _transaction.ReceivedCalls()
             .First(c => c.GetMethodInfo().Name == "HashSetAsync");
         var entries = (HashEntry[])call.GetArguments()[1]!;
         var createdAt = entries.First(e => e.Name == "createdAt");

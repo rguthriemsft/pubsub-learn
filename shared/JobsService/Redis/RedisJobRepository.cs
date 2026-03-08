@@ -31,6 +31,7 @@ internal sealed class RedisJobRepository
 
     /// <summary>
     /// Creates a new job record in Redis with state Submitted.
+    /// Uses a transaction to atomically set fields and TTL.
     /// </summary>
     internal async Task<Guid> CreateAsync(
         string jobType,
@@ -40,6 +41,10 @@ internal sealed class RedisJobRepository
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobType);
         ArgumentNullException.ThrowIfNull(parameters);
+
+        // StackExchange.Redis does not accept CancellationToken on most commands;
+        // check before each Redis call so callers can still cancel promptly.
+        cancellationToken.ThrowIfCancellationRequested();
 
         var jobId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -57,8 +62,12 @@ internal sealed class RedisJobRepository
         };
 
         var db = _multiplexer.GetDatabase();
-        await db.HashSetAsync(key, entries);
-        await db.KeyExpireAsync(key, _ttl);
+        var tran = db.CreateTransaction();
+        _ = tran.HashSetAsync(key, entries);
+        _ = tran.KeyExpireAsync(key, _ttl);
+        var committed = await tran.ExecuteAsync();
+        if (!committed)
+            throw new InvalidOperationException("Redis transaction failed during job creation.");
 
         return jobId;
     }
@@ -70,6 +79,8 @@ internal sealed class RedisJobRepository
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var db = _multiplexer.GetDatabase();
         var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
 
@@ -95,6 +106,8 @@ internal sealed class RedisJobRepository
 
         for (var attempt = 1; attempt <= RedisConstants.MaxWatchRetries; attempt++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var db = _multiplexer.GetDatabase();
 
             var currentStateValue = await db.HashGetAsync(key, "state");
@@ -126,6 +139,8 @@ internal sealed class RedisJobRepository
                     fields.Add(new HashEntry("error", JsonSerializer.Serialize(stateData)));
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             var tran = db.CreateTransaction();
             tran.AddCondition(Condition.HashEqual(key, "state", currentState.ToString()));
             _ = tran.HashSetAsync(key, [.. fields]);
@@ -146,6 +161,8 @@ internal sealed class RedisJobRepository
         Guid jobId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var db = _multiplexer.GetDatabase();
         var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
 
@@ -161,12 +178,29 @@ internal sealed class RedisJobRepository
             e => e.Name.ToString(),
             e => e.Value.ToString());
 
+        using var parametersDoc = JsonDocument.Parse(dict["parameters"]);
+        var parametersElement = parametersDoc.RootElement.Clone();
+
+        JsonElement? resultElement = null;
+        if (dict.TryGetValue("result", out var r) && !string.IsNullOrEmpty(r))
+        {
+            using var resultDoc = JsonDocument.Parse(r);
+            resultElement = resultDoc.RootElement.Clone();
+        }
+
+        JsonElement? errorElement = null;
+        if (dict.TryGetValue("error", out var e) && !string.IsNullOrEmpty(e))
+        {
+            using var errorDoc = JsonDocument.Parse(e);
+            errorElement = errorDoc.RootElement.Clone();
+        }
+
         return new JobRecord
         {
             JobId = Guid.Parse(dict["jobId"]),
             JobType = dict["jobType"],
             State = Enum.Parse<JobState>(dict["state"]),
-            Parameters = JsonDocument.Parse(dict["parameters"]).RootElement,
+            Parameters = parametersElement,
             CorrelationId = Guid.Parse(dict["correlationId"]),
             CreatedAt = DateTimeOffset.Parse(dict["createdAt"]),
             UpdatedAt = DateTimeOffset.Parse(dict["updatedAt"]),
@@ -174,10 +208,8 @@ internal sealed class RedisJobRepository
                 ? DateTimeOffset.Parse(ca) : null,
             FailedAt = dict.TryGetValue("failedAt", out var fa) && !string.IsNullOrEmpty(fa)
                 ? DateTimeOffset.Parse(fa) : null,
-            Result = dict.TryGetValue("result", out var r) && !string.IsNullOrEmpty(r)
-                ? JsonDocument.Parse(r).RootElement : null,
-            Error = dict.TryGetValue("error", out var e) && !string.IsNullOrEmpty(e)
-                ? JsonDocument.Parse(e).RootElement : null,
+            Result = resultElement,
+            Error = errorElement,
             Source = RedisConstants.RedisSource
         };
     }

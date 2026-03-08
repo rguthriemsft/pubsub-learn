@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
 using FileOperationsApi.Services;
@@ -52,7 +53,7 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
     public override async Task HandleAsync(CreateRequest req, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        var correlationId = (string)HttpContext.Items["CorrelationId"]!;
+        var correlationId = HttpContext.GetCorrelationId();
         var content = req.Content ?? "";
         var parameters = new { path = req.Path, content };
 

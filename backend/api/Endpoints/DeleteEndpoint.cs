@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
 using FileOperationsApi.Services;
@@ -51,7 +52,7 @@ public sealed class DeleteEndpoint : Endpoint<DeleteRequest, JobAcceptedResponse
     public override async Task HandleAsync(DeleteRequest req, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        var correlationId = (string)HttpContext.Items["CorrelationId"]!;
+        var correlationId = HttpContext.GetCorrelationId();
         var parameters = new { path = req.Path };
 
         Guid jobId;
