@@ -10,6 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PortalJobSystem.JobsService.UnitTests" />
+    <InternalsVisibleTo Include="PortalJobSystem.JobsService.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Dapper" Version="*" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="*" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="*" />

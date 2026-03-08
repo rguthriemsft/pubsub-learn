@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PortalJobSystem.JobsService.Models;
 using StackExchange.Redis;
 
@@ -30,13 +31,35 @@ internal sealed class RedisJobRepository
     /// <summary>
     /// Creates a new job record in Redis with state Submitted.
     /// </summary>
-    internal Task<Guid> CreateAsync(
+    internal async Task<Guid> CreateAsync(
         string jobType,
         object parameters,
         Guid correlationId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobType);
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        var jobId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var key = $"{RedisConstants.RedisKeyPrefix}{jobId}";
+
+        var entries = new HashEntry[]
+        {
+            new("jobId", jobId.ToString()),
+            new("jobType", jobType),
+            new("state", nameof(JobState.Submitted)),
+            new("parameters", JsonSerializer.Serialize(parameters)),
+            new("correlationId", correlationId.ToString()),
+            new("createdAt", now.ToString("O")),
+            new("updatedAt", now.ToString("O"))
+        };
+
+        var db = _multiplexer.GetDatabase();
+        await db.HashSetAsync(key, entries);
+        await db.KeyExpireAsync(key, _ttl);
+
+        return jobId;
     }
 
     /// <summary>

@@ -29,13 +29,17 @@ internal sealed class JobsService : IJobsService
     }
 
     /// <inheritdoc />
-    public Task<Guid> CreateJobAsync(
+    public async Task<Guid> CreateJobAsync(
         string jobType,
         object parameters,
         Guid correlationId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var jobId = await _redis.CreateAsync(jobType, parameters, correlationId, cancellationToken);
+        _logger.LogInformation(
+            "Created job {JobId} with type {JobType} and correlationId {CorrelationId}",
+            jobId, jobType, correlationId);
+        return jobId;
     }
 
     /// <inheritdoc />
