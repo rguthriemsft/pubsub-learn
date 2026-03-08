@@ -91,3 +91,6 @@ app.UseFastEndpoints(c =>
 app.UseSwaggerGen();
 
 app.Run();
+
+/// <summary>Enables WebApplicationFactory test host access.</summary>
+public partial class Program { }

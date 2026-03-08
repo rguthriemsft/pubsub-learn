@@ -1,0 +1,89 @@
+using System.Diagnostics;
+using Azure.Messaging.EventGrid;
+using FastEndpoints;
+using FileOperationsApi.Models.Requests;
+using FileOperationsApi.Models.Responses;
+using FileOperationsApi.Services;
+using PortalJobSystem.JobsService;
+
+namespace FileOperationsApi.Endpoints;
+
+/// <summary>
+/// Handles POST /api/files/upload requests. Creates an upload job via the Jobs Service,
+/// publishes a JobCreated event to Event Grid, and returns 202 Accepted.
+/// </summary>
+public sealed class UploadEndpoint : Endpoint<UploadRequest, JobAcceptedResponse>
+{
+    private readonly IJobsService _jobsService;
+    private readonly IEventGridPublisher _eventGridPublisher;
+    private readonly ILogger<UploadEndpoint> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UploadEndpoint"/>.
+    /// </summary>
+    public UploadEndpoint(
+        IJobsService jobsService,
+        IEventGridPublisher eventGridPublisher,
+        ILogger<UploadEndpoint> logger)
+    {
+        _jobsService = jobsService;
+        _eventGridPublisher = eventGridPublisher;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public override void Configure()
+    {
+        Post("/upload");
+        Group<FileOperationsGroup>();
+        AllowAnonymous();
+    }
+
+    /// <inheritdoc />
+    public override async Task HandleAsync(UploadRequest req, CancellationToken ct)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var headerCorrelationId = ExtractCorrelationId();
+        var correlationId = headerCorrelationId ?? Guid.NewGuid();
+        var parameters = new { destinationPath = req.DestinationPath, blobReference = req.BlobReference };
+
+        var jobId = await _jobsService.CreateJobAsync("upload", parameters, correlationId, ct);
+
+        var eventCorrelationId = headerCorrelationId ?? jobId;
+        var eventGridEvent = new EventGridEvent(
+            $"/jobs/{jobId}",
+            "PortalJobSystem.Jobs.JobCreated",
+            "1.0",
+            BinaryData.FromObjectAsJson(new
+            {
+                jobId = jobId.ToString(),
+                jobType = "upload",
+                source = "/api/files/upload",
+                submittedAt = DateTimeOffset.UtcNow,
+                submittedBy = "portal-user",
+                parameters,
+                correlationId = eventCorrelationId.ToString()
+            }));
+
+        await _eventGridPublisher.SendEventAsync(eventGridEvent, ct);
+
+        stopwatch.Stop();
+        _logger.LogInformation(
+            "POST /api/files/upload completed — JobType={JobType}, JobId={JobId}, Duration={Duration}ms",
+            "upload", jobId, stopwatch.ElapsedMilliseconds);
+
+        await HttpContext.Response.SendAsync(new JobAcceptedResponse(
+            jobId.ToString(),
+            "upload",
+            "Submitted",
+            $"/api/jobs/{jobId}/status"), 202, cancellation: ct);
+    }
+
+    private Guid? ExtractCorrelationId()
+    {
+        var header = HttpContext.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+        if (!string.IsNullOrEmpty(header) && Guid.TryParse(header, out var parsed))
+            return parsed;
+        return null;
+    }
+}
