@@ -17,6 +17,9 @@
 | Dallas | API Reviewer | `.squad/agents/dallas/charter.md` | ✅ Active |
 | Lambert | C# Expert | `.squad/agents/lambert/charter.md` | ✅ Active |
 | Parker | Quality Gate | `.squad/agents/parker/charter.md` | ✅ Active |
+| Kane | Infrastructure Engineer | `.squad/agents/kane/charter.md` | ✅ Active |
+| Hudson | React Frontend Engineer | `.squad/agents/hudson/charter.md` | ✅ Active |
+| Bishop | Worker Engineer | `.squad/agents/bishop/charter.md` | ✅ Active |
 | Scribe | Session Logger | `.squad/agents/scribe/charter.md` | 📋 Silent |
 | Ralph | Work Monitor | — | 🔄 Monitor |
 

@@ -10,6 +10,9 @@ How to decide who handles what.
 | Specs, plans & tasks | Ash | Feature specs, implementation plans, Spec Kit pipeline |
 | API contracts & REST | Dallas | Endpoint review, HTTP semantics, FastEndpoints validation |
 | C#/.NET implementation | Lambert | Async patterns, DI, EF Core, .NET best practices, code writing |
+| Infrastructure & IaC | Kane | Bicep templates, Azure resources, CI/CD, GitHub Actions, .NET Aspire |
+| React frontend & Portal UI | Hudson | React components, TypeScript, SPA, accessibility, frontend testing |
+| Azure Functions & Workers | Bishop | Event handlers, background processing, idempotent workers |
 | Final quality review | Parker | Security, performance, edge cases, brutal code review |
 | Scope & priorities | Ripley | What to build next, trade-offs, decisions |
 | Async issue work (bugs, tests, small features) | @copilot 🤖 | Well-defined tasks matching capability profile |
