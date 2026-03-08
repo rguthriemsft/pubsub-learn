@@ -31,11 +31,10 @@ the same understanding of both the methodology and the system architecture.
 | — | [Development Philosophy](#6-development-philosophy) | Core rules and Spec Kit pipeline | — |
 | 0 | [Environment Setup](#phase-0--environment-setup) | Install tools, verify Spec Kit scaffold | ✅ Done |
 | 1 | [Constitution](#phase-1--constitution) | Governance root — RFC 2119 rules | ✅ Done |
-| 2 | [Custom Copilot Agents](#phase-2--custom-copilot-agents) | Build or select domain agents before feature work | ⬚ Not Started |
+| 2 | [Custom Copilot Agents](#phase-2--custom-copilot-agents) | Build or select domain agents before feature work | ✅ Done |
 | 3 | [System Specification](#phase-3--system-specification) | Architecture, actors, data flow | ✅ Done |
 | 4 | [Event Specifications](#phase-4--event-specifications) | Integration contracts between layers | ✅ Done |
-| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → analyze → implement → review | 🔄 In Progress |
-| 5a | [Squad (Optional)](#phase-5a--squad-multi-agent-implementation-optional) | Parallel multi-agent implementation with persistent decisions | ⬚ Not Started |
+| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → analyze → Squad implement → review | 🔄 In Progress |
 | 6 | [Infrastructure](#phase-6--infrastructure-specification-and-build) | Azure resource specs + Bicep generation | ⬚ Not Started |
 | 7 | [Brownfield Evolution](#phase-7--brownfield-evolution) | Extend APIs with REST operations in an existing codebase | ⬚ Not Started |
 
@@ -128,7 +127,8 @@ Portal (polling)
 | Infra       | Bicep                                 |
 | Language    | C# / .NET 10                          |
 | Dev Tooling | VS Code + GitHub Copilot              |
-| Methodology | GitHub Spec Kit                       |
+| Orchestration | .NET Aspire (local dev + observability) |
+| Methodology | GitHub Spec Kit + Squad                |
 
 ---
 
@@ -145,6 +145,12 @@ pubsub-learn/
 │   ├── memory/               # Agent-consumable constitution
 │   ├── templates/            # Spec Kit templates
 │   └── scripts/              # Spec Kit helper scripts
+│
+├── .squad/                   # Squad team state (dev branches only)
+│   ├── team.md               # Roster of team members
+│   ├── routing.md            # Who handles what
+│   ├── decisions.md          # Shared decision log
+│   └── agents/               # Agent charters and history
 │
 ├── docs/
 │   └── learning-plan.md      # This document
@@ -167,8 +173,15 @@ pubsub-learn/
 │   └── portal/               # Portal feature specifications
 │       └── portal-ui.spec.md
 │
+├── aspire/
+│   ├── AppHost/              # .NET Aspire orchestration (Redis + API)
+│   └── ServiceDefaults/      # OpenTelemetry + health checks
+│
 ├── backend/
 │   └── api/                  # ASP.NET Web API + FastEndpoints
+│
+├── shared/
+│   └── JobsService/          # Shared Jobs Service library (Redis + SQL)
 │
 ├── worker/                   # Azure Functions — EventGrid triggers
 │
@@ -178,7 +191,7 @@ pubsub-learn/
 │
 └── tests/
     ├── contract/             # Contract validation tests
-    ├── integration/          # Integration tests
+    ├── integration/          # Integration tests (Docker required)
     └── unit/                 # Unit tests
 ```
 
@@ -275,8 +288,8 @@ Confirm the Squad structure was created by `squad init`:
 
 - [x] Developer environment ready for spec-driven workflow
 - [x] Spec Kit agents installed and callable from Copilot Chat
-- [ ] Squad installed and initialized (`npx squad init`)
-- [ ] `gh auth login` completed for GitHub integration
+- [x] Squad installed and initialized (`npx squad init`)
+- [x] `gh auth login` completed for GitHub integration
 
 ### What You Should Learn
 
@@ -441,11 +454,11 @@ conforms to the spec.
 
 ### Deliverables
 
-- [ ] `.github/agents/principal-engineer.agent.md`
-- [ ] `.github/agents/api-engineer.agent.md`
-- [ ] `.github/agents/quality-engineer.agent.md`
-- [ ] Each agent scoped to a single architectural layer
-- [ ] Each agent references the specs it consumes
+- [x] `.github/agents/principal-engineer.agent.md`
+- [x] `.github/agents/api-engineer.agent.md`
+- [x] `.github/agents/quality-engineer.agent.md`
+- [x] Each agent scoped to a single architectural layer
+- [x] Each agent references the specs it consumes
 
 ### What You Should Learn
 
@@ -620,16 +633,15 @@ the cloud design pattern this system implements
 
 This is the most important phase. You will learn the full Spec Kit
 pipeline by running it end-to-end for each feature specification,
-**including implementation and code review** before moving
-to the next feature.
+using **Squad for multi-agent implementation and review** before
+moving to the next feature.
 
 Each feature follows the complete pipeline on its own branch:
-`specify → clarify → checklist → plan → tasks → scaffold → implement → review → merge`
+`specify → clarify → checklist → plan → tasks → scaffold → Squad implement → review → merge`
 
-> **Optional enhancement**: If you want parallel multi-agent
-> implementation with persistent decisions and crash recovery, see
-> [Phase 5a — Squad](#phase-5a--squad-multi-agent-implementation-optional)
-> below. Squad replaces step 7 with orchestrated parallel execution.
+> **Fallback**: For simple features, you can use `@speckit.implement`
+> instead of Squad. Squad adds parallel execution, decision logging,
+> and crash recovery — use it for features with 10+ tasks.
 
 ### The Pipeline
 
@@ -641,8 +653,8 @@ Each feature follows the complete pipeline on its own branch:
 | 4. Plan | `speckit.plan` | Generates a technical plan: research, data model, API contracts, ADRs |
 | 5. Tasks | `speckit.tasks` | Produces an ordered list of implementation tasks with prerequisites |
 | 6. Scaffold | Manual | Create the project shell and install dependencies needed for this feature |
-| 7. Implement | `@speckit.implement` | Default path — generate code from the spec, plan, and tasks. Optional upgrade: use Squad from Phase 5a for coordinated multi-agent implementation and review. |
-| 8. Review | `@quality-engineer` + `@principal-engineer` | Review against spec and architecture |
+| 7. Implement | Squad | Hand the task list to your Squad team for parallel multi-agent implementation |
+| 8. Review | Squad review agents | Quality Gate and API Reviewer validate against spec and architecture |
 | 9. Merge | Manual | Commit all artifacts and merge to main |
 
 > **Key concepts**:
@@ -653,6 +665,58 @@ Each feature follows the complete pipeline on its own branch:
 >   must exist before others can be built.
 > - **Implementing immediately** after each feature ensures the spec
 >   is validated against reality before moving to the next.
+> - **Squad orchestration** splits tasks across specialists (backend,
+>   tester, scribe) working in parallel with persistent decisions.
+
+### Squad Team Setup
+
+Before your first feature implementation, set up your Squad team.
+Squad casts agents from a themed universe. Describe your project
+and the roles you need:
+
+```
+Team, I'm building a portal job processing system with C#/.NET 10,
+FastEndpoints, Redis, and Azure Event Grid. I need:
+- Lead (architecture review, consensus decisions)
+- Spec Writer (produces specs, plans, tasks using Spec Kit pipeline)
+- API Reviewer (validates endpoint contracts, REST patterns)
+- C# Expert (validates .NET patterns, async, DI)
+- Quality Gate (brutal final review — Gilfoyle-style)
+- Scribe (silent — logs decisions)
+```
+
+The coordinator routes tasks to specialists in parallel:
+
+```
+  🔧 Backend — building endpoints...           ⎤
+  🧪 Tester — writing tests from spec...       ⎥ all launched
+  📋 Scribe — logging decisions...              ⎦ in parallel
+```
+
+### Practical Tips (Lessons from Features 1–2)
+
+These lessons were learned implementing the Jobs Service and File
+Operations API through the full pipeline:
+
+1. **Keep agent task scopes to 5–8 tasks max.** Combining 13+ tasks
+   caused a 109-minute debugging spiral. Smaller scopes = more
+   predictable completion.
+2. **Error handling is the hardest phase.** Both features had their
+   longest implementation phase on error handling — framework-specific
+   behavior (FastEndpoints middleware ordering) is where agents
+   struggle most.
+3. **Docker is required for integration tests.** Testcontainers.Redis
+   needs Docker. Ensure `docker` is installed and your user is in the
+   `docker` group before running integration tests.
+4. **Post-implementation review is acceptable.** When Squad coordinates
+   the work, review after each feature (not each wave) balances
+   throughput and quality.
+5. **Run the full Spec Kit pipeline BEFORE implementation.** Skipping
+   `clarify` or `checklist` bakes spec ambiguity into code.
+6. **Pre-pull Docker images before first Aspire run.** Aspire's DCP
+   has a 20-second timeout — `docker pull redis:7.4` and
+   `docker pull mcr.microsoft.com/dotnet/aspire-dashboard:latest`
+   avoids first-run failures.
 
 ### Branching Workflow
 
@@ -685,8 +749,8 @@ Complete each row end-to-end before starting the next:
 
 | # | Branch | Spec File | Layer | Scaffold | Specify | Clarify | Checklist | Plan | Tasks | Implement | Review | Merge |
 | - | ------ | --------- | ----- | -------- | ------- | ------- | --------- | ---- | ----- | --------- | ------ | ----- |
-| 1 | `001-file-operations` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ | ⬚ | ⬚ |
-| 2 | `002-jobs-service` | `specs/api/jobs-service.spec.md` | API | ⬚ | ✅ | ✅ | ⬚ | ✅ | ✅ | ⬚ | ⬚ | ⬚ |
+| 1 | `features/file-operations-spec` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 2 | `features/file-operations-spec` | `specs/api/jobs-service.spec.md` | Shared | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ⬚ | ✅ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 | 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 | 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
@@ -722,13 +786,26 @@ feature. Only scaffold what this specific feature requires:
 | `file-workers` | `dotnet new func -o worker/` + Azure Functions SDK |
 | `portal-ui` | `npx create-react-app portal` or Vite setup |
 
-**Step 7 — Implement**: `@speckit.implement` — generates code from
-the spec, plan, and tasks. If using Squad (see Phase 5a), hand the
-task list to Squad's coordinator instead for parallel execution.
-**Step 8 — Review**: Run the review workflow:
-1. `@quality-engineer` — reviews generated code against the spec
+**Step 7 — Implement with Squad**: Hand the task list to your Squad
+team for parallel multi-agent implementation:
+
+```
+Team, implement the [feature-name] feature.
+Spec: specs/[layer]/[feature].spec.md
+Plan: specs/[layer]/[feature]/plan.md
+Tasks: specs/[layer]/[feature]/tasks.md
+```
+
+Squad's coordinator routes tasks to specialists (backend, tester,
+scribe) in parallel. Monitor progress with `squad status` or the
+interactive shell. Keep agent task scopes to **5–8 tasks max** per
+wave to avoid debugging spirals.
+
+**Step 8 — Review**: The Squad team reviews during implementation.
+After all tasks complete, run a formal review:
+1. Quality Gate agent — reviews generated code against the spec
    for async correctness, DI patterns, idempotency, test coverage
-2. `@principal-engineer` — validates that architecture boundaries
+2. API Reviewer / Lead agent — validates that architecture boundaries
    are respected, no cross-layer violations
 3. Fix any findings and re-run review until clean
 
@@ -752,30 +829,32 @@ Fix findings before proceeding to the next feature.
 ### Deliverables
 
 - [x] Feature spec 1/5: `file-operations.spec.md` with passing checklist
-- [ ] Feature spec 2/5: `jobs-service.spec.md` with passing checklist
+- [x] Feature spec 2/5: `jobs-service.spec.md` with passing checklist
 - [ ] Feature spec 3/5: `job-status.spec.md` with passing checklist
 - [ ] Feature spec 4/5: `file-workers.spec.md` with passing checklist
 - [ ] Feature spec 5/5: `portal-ui.spec.md` with passing checklist
 - [x] Technical plan 1/5: `file-operations`
-- [ ] Technical plan 2/5: `jobs-service`
+- [x] Technical plan 2/5: `jobs-service`
 - [ ] Technical plan 3/5: `job-status`
 - [ ] Technical plan 4/5: `file-workers`
 - [ ] Technical plan 5/5: `portal-ui`
 - [x] Task list 1/5: `file-operations` (70 tasks)
-- [ ] Task list 2/5: `jobs-service`
+- [x] Task list 2/5: `jobs-service` (58 tasks)
 - [ ] Task list 3/5: `job-status`
 - [ ] Task list 4/5: `file-workers`
 - [ ] Task list 5/5: `portal-ui`
-- [ ] Implementation 1/5: `file-operations` — reviewed and merged
-- [ ] Implementation 2/5: `jobs-service` — reviewed and merged
+- [x] Implementation 1/5: `file-operations` — reviewed and merged (250 tests, PR #3)
+- [x] Implementation 2/5: `jobs-service` — reviewed and merged (250 tests, PR #3)
 - [ ] Implementation 3/5: `job-status` — reviewed and merged
 - [ ] Implementation 4/5: `file-workers` — reviewed and merged
 - [ ] Implementation 5/5: `portal-ui` — reviewed and merged
 - [ ] Clean cross-artifact analysis after all features merged
+- [x] Squad team formed and exercised for multi-agent implementation
+- [x] `.squad/decisions.md` populated with implementation choices
 
 ### What You Should Learn
 
-The `specify → clarify → checklist → plan → tasks → implement → review`
+The `specify → clarify → checklist → plan → tasks → Squad implement → review`
 pipeline is the complete spec-driven development workflow. By
 implementing each feature immediately after specifying it, you:
 
@@ -783,13 +862,28 @@ implementing each feature immediately after specifying it, you:
    implementation reveals it immediately, not 5 specs later.
 2. **Build incrementally** — each merge delivers working code that
    the next feature can build on.
-3. **Learn the upgrade path to multi-agent orchestration** — start
-   with `@speckit.implement`, then switch to Squad when you want
-   parallel execution, decision logging, and crash recovery.
-4. **Learn the review workflow** — `@quality-engineer` and
-   `@principal-engineer` catch issues that raw implementation misses.
+3. **Learn multi-agent orchestration** — Squad splits tasks across
+   specialists, logs decisions, and recovers from crashes.
+4. **Learn the review workflow** — Quality Gate and API Reviewer
+   agents catch issues that raw implementation misses.
 5. **Practice cross-artifact analysis** — running `@speckit.analyze`
    after each feature teaches you when specs need updating.
+
+### Spec Kit + Squad: Two Systems, One Pipeline
+
+```
+Spec Kit Pipeline           Squad Orchestration
+──────────────────           ─────────────────────
+constitution                         ┌─ Backend agent
+specify → clarify                ┌───┼─ Tester agent
+checklist → plan → tasks ──────┼───┼─ Quality agent
+                                  └───┼─ Scribe (logs decisions)
+                                      └─ Lead (coordinates)
+```
+
+Spec Kit owns *specification*. Squad owns *implementation*. The
+handoff point is the task list — Spec Kit produces it, Squad
+consumes it.
 
 **Self-check** — you understand this phase when you can:
 - Run the full 9-step pipeline for a feature without prompting guidance
@@ -797,10 +891,8 @@ implementing each feature immediately after specifying it, you:
 - Interpret a checklist failure and fix the underlying spec, not just the symptom
 - Explain why the plan’s ADR document exists and what it prevents
 - Use `@speckit.analyze` to catch a cross-spec contradiction
-- Explain the default `@speckit.implement` path and when to upgrade to Squad
-- Use the Squad upgrade path with a prompt like:
-   `Team, implement the file-workers feature. Spec: specs/worker/file-workers.spec.md Plan: specs/worker/file-workers/plan.md Tasks: specs/worker/file-workers/tasks.md`
-- Read `.squad/decisions.md` and trace an implementation choice back to its spec
+- Hand a task list to Squad and monitor parallel agent execution
+- Read `.squad/decisions.md` and trace a decision back to its spec
 - Resume a Squad session after a crash
 - Explain the difference between Spec Kit agents (specification) and Squad agents (implementation)
 
@@ -825,117 +917,6 @@ persistent decisions, and crash recovery
 **Resource**: [Squad Samples](https://github.com/bradygaster/squad/tree/main/samples) —
 eight working examples from beginner to advanced — casting, governance,
 streaming, Docker
-
----
-
-## Phase 5a — Squad Multi-Agent Implementation (Optional)
-
-If you want to replace `speckit.implement` (step 7) with parallel
-multi-agent orchestration, Squad gives you an AI development team
-that splits tasks across specialists, works in parallel, persists
-decisions, and recovers from crashes.
-
-> **This phase is optional.** The core pipeline works with
-> `speckit.implement` alone. Squad adds parallel execution,
-> persistent decision logging, and cross-session learning — but it
-> also adds a Node.js dependency and is currently alpha software
-> (v0.8.x). Choose this if your team wants to learn multi-agent
-> orchestration.
-
-### Install Squad
-
-If you didn't install Squad in Phase 0:
-
-```bash
-npm install --save-dev @bradygaster/squad-cli
-npx squad init
-gh auth login    # Required for GitHub Issues/PRs integration
-```
-
-This creates `.squad/` with team state, routing rules, and agent
-charters.
-
-### Set Up Your Squad Team
-
-Tell Squad about your project and let it propose a team:
-
-```
-squad > I'm building a portal job processing system with C# and
-        Azure. Set up a team with backend, tester, and scribe roles.
-```
-
-Squad casts agents from a themed universe (default: The Usual
-Suspects). Accept the proposed team and they're ready.
-
-### How Squad Replaces Step 7
-
-Instead of `@speckit.implement`, hand the task list to Squad:
-
-```
-squad > Team, implement the file-operations feature.
-        Here are the tasks: specs/api/file-operations/tasks.md
-        Here is the spec: specs/api/file-operations.spec.md
-        Here is the plan: specs/api/file-operations/plan.md
-```
-
-Squad's coordinator routes tasks to agents in parallel:
-
-```
-  🔧 Backend — building endpoints...           ⎤
-  🧪 Tester — writing tests from spec...       ⎥ all launched
-  📋 Scribe — logging decisions...              ⎦ in parallel
-```
-
-Monitor progress with `squad status` or watch the interactive shell.
-
-### What Squad Adds Over speckit.implement
-
-| Capability | speckit.implement | Squad |
-|------------|-------------------|-------|
-| Code generation | Sequential, one agent | Parallel, multiple agents |
-| Decision logging | Manual (ADRs) | Automatic (`.squad/decisions.md`) |
-| Crash recovery | None — start over | Session persistence + resume |
-| Cross-session learning | Stateless | Agents remember your codebase patterns |
-| Test generation | Separate step | Tester agent works simultaneously |
-
-### Spec Kit + Squad: Two Systems, One Pipeline
-
-```
-Spec Kit Pipeline           Squad Orchestration
-──────────────────           ─────────────────────
-constitution                         ┌─ Backend agent
-specify → clarify                ┌───┼─ Tester agent
-checklist → plan → tasks ──────┼───┼─ Quality agent
-                                  └───┼─ Scribe (logs decisions)
-                                      └─ Lead (coordinates)
-```
-
-Spec Kit owns *specification*. Squad owns *implementation*. The
-handoff point is the task list — Spec Kit produces it, Squad
-consumes it.
-
-### Squad Deliverables
-
-- [ ] Squad installed (`npx squad init`)
-- [ ] Team cast and configured in `.squad/`
-- [ ] At least one feature implemented via Squad parallel execution
-- [ ] `.squad/decisions.md` populated with implementation choices
-- [ ] Successful crash recovery demonstrated (optional)
-
-### What You Should Learn
-
-**Self-check** — you understand Squad when you can:
-- Hand a task list to Squad and monitor parallel agent execution
-- Read `.squad/decisions.md` and trace a decision back to its spec
-- Resume a Squad session after a crash
-- Explain how Squad's routing works (coordinator → specialist)
-- Describe how Squad's decision log complements Spec Kit's ADRs
-
-**Resource**: [Squad](https://github.com/bradygaster/squad) —
-multi-agent implementation orchestration
-
-**Resource**: [Squad Samples](https://github.com/bradygaster/squad/tree/main/samples) —
-eight working examples from beginner to advanced
 
 ---
 

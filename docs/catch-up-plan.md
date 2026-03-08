@@ -1,8 +1,15 @@
 # Catch-Up Plan: Aligning Current State to Learning Plan
 
 **Date**: 2026-03-05
+**Status**: ✅ **Completed** (2026-03-08)
 **Purpose**: Get your current project state aligned with the restructured
 learning plan so you can exercise all phases end-to-end.
+
+> **Note**: Steps 1–8 were completed during the catch-up sprint on
+> `features/file-operations-spec` branch, merged via PR #3. Features
+> 1 (file-operations) and 2 (jobs-service) are fully implemented with
+> 250 passing tests. See the retrospective at
+> `docs/retrospectives/2026-03-04-file-operations-spec-checklist.md`.
 
 ---
 
@@ -10,20 +17,21 @@ learning plan so you can exercise all phases end-to-end.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Branch | `003-job-status` | Branched from main |
-| Environment (Phase 0) | ✅ Done | Tools installed, Spec Kit scaffold present |
+| Branch | `main` | PR #3 merged |
+| Environment (Phase 0) | ✅ Done | Tools installed, Spec Kit + Squad scaffold present |
 | Constitution (Phase 1) | ✅ Done | `specs/constitution.md` + `.specify/memory/constitution.md` |
-| Custom Agents (Phase 2) | ❌ Not done | No `principal-engineer`, `api-engineer`, or `quality-engineer` agents exist |
+| Custom Agents (Phase 2) | ✅ Done | `principal-engineer`, `api-engineer`, `quality-engineer` agents created |
 | System Spec (Phase 3) | ✅ Done | `specs/system.md` + checklist passed |
 | Event Specs (Phase 4) | ✅ Done | All 4 event specs exist |
-| Feature 1: file-operations | Spec ✅ Plan ✅ Tasks ✅ Impl ❌ | Missing: checklist not run, implementation, review, merge |
-| Feature 2: jobs-service | Spec ✅ Clarify ✅ Plan ✅ Tasks ✅ | Missing: checklist, implementation, review, merge |
-| Feature 3: job-status | Spec ✅ (untracked) | Missing: clarify, checklist, plan, tasks, implementation |
-| Feature 4: file-workers | ❌ Not started | — |
-| Feature 5: portal-ui | ❌ Not started | — |
-| Infrastructure (Phase 6) | ❌ Not started | — |
-| Squad (Phase 5a) | ❌ Not installed | — |
-| Brownfield (Phase 7) | ❌ Not started | — |
+| Feature 1: file-operations | ✅ Done | Full pipeline: spec → plan → tasks → implement → review → merge |
+| Feature 2: jobs-service | ✅ Done | Full pipeline: spec → plan → tasks → implement → review → merge |
+| Feature 3: job-status | 🔄 Spec only | Missing: clarify, checklist, plan, tasks, implementation |
+| Feature 4: file-workers | ⬚ Not started | — |
+| Feature 5: portal-ui | ⬚ Not started | — |
+| Infrastructure (Phase 6) | ⬚ Not started | — |
+| Squad (Phase 5a) | ✅ Done | Merged into Phase 5 as primary implementation path |
+| Aspire Dashboard | ✅ Done | AppHost + ServiceDefaults for local observability |
+| Brownfield (Phase 7) | ⬚ Not started | — |
 
 ---
 
