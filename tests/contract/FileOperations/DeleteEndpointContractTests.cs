@@ -82,4 +82,69 @@ public class DeleteEndpointContractTests : IClassFixture<WebApplicationFactory<P
             Arg.Is<EventGridEvent>(e => e.EventType == "PortalJobSystem.Jobs.JobCreated"),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task EmptyPath_Returns400WithFieldError()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/delete", new
+        {
+            path = ""
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Path", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PathTraversal_Returns400()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/delete", new
+        {
+            path = "/documents/../secret.pdf"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("traversal", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PathExceedsMaxLength_Returns400()
+    {
+        var (client, _, _) = CreateTestClient();
+        var longPath = "/" + new string('a', 1024) + ".txt";
+
+        var response = await client.PostAsJsonAsync("/api/files/delete", new
+        {
+            path = longPath
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Path", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ValidationError_ReturnsProblemDetailsFormat()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/delete", new
+        {
+            path = ""
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.True(body.TryGetProperty("type", out _));
+        Assert.True(body.TryGetProperty("title", out _));
+        Assert.True(body.TryGetProperty("errors", out _));
+    }
 }

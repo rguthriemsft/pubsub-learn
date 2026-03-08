@@ -32,15 +32,18 @@ builder.WebHost.ConfigureKestrel(options =>
 
 var app = builder.Build();
 
-// Cache-Control: no-store for error responses
+// Cache-Control: no-store for error responses — use OnStarting to set headers before the response is flushed
 app.Use(async (context, next) =>
 {
-    await next();
-
-    if (context.Response.StatusCode >= 400)
+    context.Response.OnStarting(() =>
     {
-        context.Response.Headers.CacheControl = "no-store";
-    }
+        if (context.Response.StatusCode >= 400)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+        }
+        return Task.CompletedTask;
+    });
+    await next();
 });
 
 // Global exception handler for malformed JSON (spec §5.6)

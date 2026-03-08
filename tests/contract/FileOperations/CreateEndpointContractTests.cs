@@ -123,4 +123,73 @@ public class CreateEndpointContractTests : IClassFixture<WebApplicationFactory<P
         var doc = JsonDocument.Parse(json);
         Assert.Equal("", doc.RootElement.GetProperty("content").GetString());
     }
+
+    [Fact]
+    public async Task EmptyPath_Returns400WithFieldError()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/create", new
+        {
+            path = "",
+            content = "some content"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Path", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PathTraversal_Returns400()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/create", new
+        {
+            path = "/path/../secret.txt",
+            content = "content"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("traversal", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PathExceedsMaxLength_Returns400()
+    {
+        var (client, _, _) = CreateTestClient();
+        var longPath = "/" + new string('a', 1024) + ".txt";
+
+        var response = await client.PostAsJsonAsync("/api/files/create", new
+        {
+            path = longPath,
+            content = "content"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Path", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ValidationError_ReturnsProblemDetailsFormat()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/create", new
+        {
+            path = "",
+            content = "content"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.True(body.TryGetProperty("type", out _));
+        Assert.True(body.TryGetProperty("title", out _));
+        Assert.True(body.TryGetProperty("errors", out _));
+    }
 }

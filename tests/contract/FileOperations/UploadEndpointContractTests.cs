@@ -84,4 +84,91 @@ public class UploadEndpointContractTests : IClassFixture<WebApplicationFactory<P
             Arg.Is<EventGridEvent>(e => e.EventType == "PortalJobSystem.Jobs.JobCreated"),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task EmptyDestinationPath_Returns400WithFieldError()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/upload", new
+        {
+            destinationPath = "",
+            blobReference = "staging/abc123/image.png"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("DestinationPath", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task EmptyBlobReference_Returns400WithFieldError()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/upload", new
+        {
+            destinationPath = "/uploads/image.png",
+            blobReference = ""
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("BlobReference", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PathTraversal_Returns400()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/upload", new
+        {
+            destinationPath = "/uploads/../secret.png",
+            blobReference = "staging/abc123/image.png"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("traversal", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("staging/../escape/file.bin")]
+    [InlineData("blob with spaces.txt")]
+    [InlineData("staging/path<invalid>.bin")]
+    public async Task InvalidBlobReference_Returns400(string blobRef)
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/upload", new
+        {
+            destinationPath = "/uploads/image.png",
+            blobReference = blobRef
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("BlobReference", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ValidationError_ReturnsProblemDetailsFormat()
+    {
+        var (client, _, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync("/api/files/upload", new
+        {
+            destinationPath = "",
+            blobReference = ""
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.True(body.TryGetProperty("type", out _));
+        Assert.True(body.TryGetProperty("title", out _));
+        Assert.True(body.TryGetProperty("errors", out _));
+    }
 }

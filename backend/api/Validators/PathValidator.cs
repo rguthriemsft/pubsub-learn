@@ -27,11 +27,11 @@ public static class PathValidator
                 .WithMessage("{PropertyName} contains invalid characters.")
             .Matches(PathRules.LeadingSlashPattern)
                 .WithMessage("{PropertyName} must start with '/'.")
-            .Must(path => !Regex.IsMatch(path, PathRules.TrailingSlashPattern))
+            .Must(path => string.IsNullOrEmpty(path) || !Regex.IsMatch(path, PathRules.TrailingSlashPattern))
                 .WithMessage("{PropertyName} must not end with '/'.")
-            .Must(path => !Regex.IsMatch(path, PathRules.TraversalPattern))
+            .Must(path => string.IsNullOrEmpty(path) || !Regex.IsMatch(path, PathRules.TraversalPattern))
                 .WithMessage("{PropertyName} must not contain path traversal sequences.")
-            .Must(path => !ContainsReservedName(path))
+            .Must(path => string.IsNullOrEmpty(path) || !ContainsReservedName(path))
                 .WithMessage("{PropertyName} contains a reserved file name.");
     }
 
@@ -51,7 +51,7 @@ public static class PathValidator
                 .WithMessage("{PropertyName} must not exceed {MaxLength} characters.")
             .Matches(BlobReferenceRules.AllowedCharsPattern)
                 .WithMessage("{PropertyName} contains invalid characters.")
-            .Must(blobRef => !Regex.IsMatch(blobRef, BlobReferenceRules.TraversalPattern))
+            .Must(blobRef => string.IsNullOrEmpty(blobRef) || !Regex.IsMatch(blobRef, BlobReferenceRules.TraversalPattern))
                 .WithMessage("{PropertyName} must not contain path traversal sequences.");
     }
 
