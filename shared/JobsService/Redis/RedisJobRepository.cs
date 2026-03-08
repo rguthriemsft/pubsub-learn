@@ -84,7 +84,8 @@ internal sealed class RedisJobRepository
     /// Updates job state in Redis using WATCH/MULTI/EXEC optimistic locking.
     /// Retries up to <see cref="RedisConstants.MaxWatchRetries"/> times on conflict.
     /// </summary>
-    internal async Task UpdateStateAsync(
+    /// <returns>The previous state before the transition.</returns>
+    internal async Task<JobState> UpdateStateAsync(
         Guid jobId,
         JobState newState,
         object? stateData,
@@ -132,9 +133,7 @@ internal sealed class RedisJobRepository
 
             var committed = await tran.ExecuteAsync();
             if (committed)
-                return;
-
-            // Transaction failed due to concurrent modification — retry
+                return currentState;
         }
 
         throw new ConcurrentStateTransitionException(jobId, RedisConstants.MaxWatchRetries);

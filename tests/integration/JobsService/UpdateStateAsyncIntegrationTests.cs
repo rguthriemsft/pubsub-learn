@@ -86,6 +86,22 @@ public sealed class UpdateStateAsyncIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateStateAsync_InvalidTransition_LeavesRedisRecordUnchanged()
+    {
+        var jobId = await _repository.CreateAsync("move", new { source = "/a" }, Guid.NewGuid());
+        var beforeRecord = await _repository.GetAsync(jobId);
+
+        await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _repository.UpdateStateAsync(jobId, JobState.Completed, null));
+
+        var afterRecord = await _repository.GetAsync(jobId);
+        Assert.NotNull(beforeRecord);
+        Assert.NotNull(afterRecord);
+        Assert.Equal(beforeRecord.State, afterRecord.State);
+        Assert.Equal(beforeRecord.UpdatedAt, afterRecord.UpdatedAt);
+    }
+
+    [Fact]
     public async Task UpdateStateAsync_TerminalStateCompleted_RejectsAllTransitions()
     {
         var jobId = await _repository.CreateAsync("move", new { source = "/a" }, Guid.NewGuid());
@@ -139,5 +155,48 @@ public sealed class UpdateStateAsyncIntegrationTests : IAsyncLifetime
     {
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => _repository.UpdateStateAsync(Guid.NewGuid(), JobState.Processing, null));
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_ConcurrentUpdates_OnlyOneSucceeds()
+    {
+        var jobId = await _repository.CreateAsync("move", new { source = "/a" }, Guid.NewGuid());
+
+        var tasks = Enumerable.Range(0, 5)
+            .Select(_ => Task.Run(async () =>
+            {
+                try
+                {
+                    await _repository.UpdateStateAsync(jobId, JobState.Processing, null);
+                    return (Success: true, Exception: (Exception?)null);
+                }
+                catch (Exception ex) when (ex is InvalidStateTransitionException or ConcurrentStateTransitionException)
+                {
+                    return (Success: false, Exception: ex);
+                }
+            }))
+            .ToArray();
+
+        var results = await Task.WhenAll(tasks);
+
+        var successes = results.Count(r => r.Success);
+        var failures = results.Count(r => !r.Success);
+
+        Assert.Equal(1, successes);
+        Assert.Equal(4, failures);
+
+        var record = await _repository.GetAsync(jobId);
+        Assert.NotNull(record);
+        Assert.Equal(JobState.Processing, record.State);
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_ReturnsFromState()
+    {
+        var jobId = await _repository.CreateAsync("move", new { source = "/a" }, Guid.NewGuid());
+
+        var fromState = await _repository.UpdateStateAsync(jobId, JobState.Processing, null);
+
+        Assert.Equal(JobState.Submitted, fromState);
     }
 }

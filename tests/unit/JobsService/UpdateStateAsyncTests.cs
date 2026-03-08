@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PortalJobSystem.JobsService;
@@ -15,6 +16,7 @@ public sealed class UpdateStateAsyncTests
     private readonly IConnectionMultiplexer _multiplexer;
     private readonly IDatabase _database;
     private readonly ITransaction _transaction;
+    private readonly TestLogger<PortalJobSystem.JobsService.JobsService> _testLogger;
     private readonly IJobsService _sut;
 
     public UpdateStateAsyncTests()
@@ -27,9 +29,9 @@ public sealed class UpdateStateAsyncTests
 
         var redisRepo = new RedisJobRepository(_multiplexer, new RedisJobRepository.Options(24));
         var sqlReader = new SqlJobFallbackReader(new SqlJobFallbackReader.Options("Server=fake"));
-        var logger = NullLogger<PortalJobSystem.JobsService.JobsService>.Instance;
+        _testLogger = new TestLogger<PortalJobSystem.JobsService.JobsService>();
 
-        _sut = new PortalJobSystem.JobsService.JobsService(redisRepo, sqlReader, logger);
+        _sut = new PortalJobSystem.JobsService.JobsService(redisRepo, sqlReader, _testLogger);
     }
 
     [Fact]
@@ -157,7 +159,6 @@ public sealed class UpdateStateAsyncTests
         _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
             .Returns((RedisValue)"Submitted");
 
-        // First attempt fails, second succeeds
         _transaction.ExecuteAsync(Arg.Any<CommandFlags>())
             .Returns(false, true);
 
@@ -185,5 +186,116 @@ public sealed class UpdateStateAsyncTests
 
         var args = calls[0].GetArguments();
         Assert.Equal((RedisKey)key, (RedisKey)args[0]!);
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_SuccessfulTransition_LogsInformationWithFromAndToState()
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)"Submitted");
+        _transaction.ExecuteAsync(Arg.Any<CommandFlags>()).Returns(true);
+
+        await _sut.UpdateStateAsync(jobId, JobState.Processing);
+
+        var infoEntry = Assert.Single(
+            _testLogger.Entries.Where(e => e.Level == LogLevel.Information));
+        Assert.Contains("Submitted", infoEntry.Message);
+        Assert.Contains("Processing", infoEntry.Message);
+        Assert.Contains(jobId.ToString(), infoEntry.Message);
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_InvalidTransition_LogsWarningBeforeThrowing()
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)"Submitted");
+
+        await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _sut.UpdateStateAsync(jobId, JobState.Completed));
+
+        var warningEntry = Assert.Single(
+            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+        Assert.Contains("Submitted", warningEntry.Message);
+        Assert.Contains("Completed", warningEntry.Message);
+        Assert.Contains(jobId.ToString(), warningEntry.Message);
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_TerminalCompleted_LogsWarningForAllTargets()
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)"Completed");
+
+        await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _sut.UpdateStateAsync(jobId, JobState.Processing));
+
+        var warningEntry = Assert.Single(
+            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+        Assert.Contains("Completed", warningEntry.Message);
+        Assert.Contains("Processing", warningEntry.Message);
+    }
+
+    [Fact]
+    public async Task UpdateStateAsync_TerminalFailed_LogsWarningForAllTargets()
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)"Failed");
+
+        await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _sut.UpdateStateAsync(jobId, JobState.Submitted));
+
+        var warningEntry = Assert.Single(
+            _testLogger.Entries.Where(e => e.Level == LogLevel.Warning));
+        Assert.Contains("Failed", warningEntry.Message);
+        Assert.Contains("Submitted", warningEntry.Message);
+    }
+
+    [Theory]
+    [InlineData("Completed", JobState.Submitted)]
+    [InlineData("Completed", JobState.Processing)]
+    [InlineData("Completed", JobState.Completed)]
+    [InlineData("Completed", JobState.Failed)]
+    [InlineData("Failed", JobState.Submitted)]
+    [InlineData("Failed", JobState.Processing)]
+    [InlineData("Failed", JobState.Completed)]
+    [InlineData("Failed", JobState.Failed)]
+    public async Task UpdateStateAsync_TerminalStates_RejectAllTransitions(
+        string currentState, JobState targetState)
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)currentState);
+
+        var ex = await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _sut.UpdateStateAsync(jobId, targetState));
+
+        Assert.Equal(Enum.Parse<JobState>(currentState), ex.CurrentState);
+        Assert.Equal(targetState, ex.RequestedState);
+    }
+
+    [Theory]
+    [InlineData("Submitted", JobState.Submitted)]
+    [InlineData("Processing", JobState.Processing)]
+    [InlineData("Completed", JobState.Completed)]
+    [InlineData("Failed", JobState.Failed)]
+    public async Task UpdateStateAsync_SameState_ThrowsInvalidStateTransitionException(
+        string currentState, JobState targetState)
+    {
+        var jobId = Guid.NewGuid();
+
+        _database.HashGetAsync($"job:{jobId}", "state", Arg.Any<CommandFlags>())
+            .Returns((RedisValue)currentState);
+
+        await Assert.ThrowsAsync<InvalidStateTransitionException>(
+            () => _sut.UpdateStateAsync(jobId, targetState));
     }
 }

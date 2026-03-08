@@ -74,10 +74,20 @@ internal sealed class JobsService : IJobsService
         object? stateData = null,
         CancellationToken cancellationToken = default)
     {
-        await _redis.UpdateStateAsync(jobId, newState, stateData, cancellationToken);
-        _logger.LogInformation(
-            "Updated job {JobId} state to {NewState}",
-            jobId, newState);
+        try
+        {
+            var fromState = await _redis.UpdateStateAsync(jobId, newState, stateData, cancellationToken);
+            _logger.LogInformation(
+                "State transition completed for job {JobId}: {FromState} → {ToState}",
+                jobId, fromState, newState);
+        }
+        catch (InvalidStateTransitionException ex)
+        {
+            _logger.LogWarning(
+                "Invalid state transition attempted for job {JobId}: {CurrentState} → {RequestedState}",
+                ex.JobId, ex.CurrentState, ex.RequestedState);
+            throw;
+        }
     }
 
     /// <inheritdoc />
