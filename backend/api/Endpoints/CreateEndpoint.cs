@@ -49,7 +49,16 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
         var content = req.Content ?? "";
         var parameters = new { path = req.Path, content };
 
-        var jobId = await _jobsService.CreateJobAsync("create", parameters, correlationId, ct);
+        Guid jobId;
+        try
+        {
+            jobId = await _jobsService.CreateJobAsync("create", parameters, correlationId, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create job — JobType={JobType}, CorrelationId={CorrelationId}", "create", correlationId);
+            throw;
+        }
 
         var eventCorrelationId = headerCorrelationId ?? jobId;
         var eventGridEvent = new EventGridEvent(
@@ -67,7 +76,16 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
                 correlationId = eventCorrelationId.ToString()
             }));
 
-        await _eventGridPublisher.SendEventAsync(eventGridEvent, ct);
+        try
+        {
+            await _eventGridPublisher.SendEventAsync(eventGridEvent, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Event Grid publish failed — JobType={JobType}, JobId={JobId}", "create", jobId);
+            await TryCleanupJobAsync(jobId, ct);
+            throw;
+        }
 
         stopwatch.Stop();
         _logger.LogInformation(
@@ -79,6 +97,18 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
             "create",
             "Submitted",
             $"/api/jobs/{jobId}/status"), 202, cancellation: ct);
+    }
+
+    private async Task TryCleanupJobAsync(Guid jobId, CancellationToken ct)
+    {
+        try
+        {
+            await _jobsService.TryDeleteAsync(jobId, ct);
+        }
+        catch (Exception cleanupEx)
+        {
+            _logger.LogError(cleanupEx, "Best-effort job cleanup also failed — JobId={JobId}", jobId);
+        }
     }
 
     private Guid? ExtractCorrelationId()

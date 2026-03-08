@@ -47,7 +47,16 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
         var correlationId = headerCorrelationId ?? Guid.NewGuid();
         var parameters = new { sourcePath = req.SourcePath, destinationPath = req.DestinationPath };
 
-        var jobId = await _jobsService.CreateJobAsync("move", parameters, correlationId, ct);
+        Guid jobId;
+        try
+        {
+            jobId = await _jobsService.CreateJobAsync("move", parameters, correlationId, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create job — JobType={JobType}, CorrelationId={CorrelationId}", "move", correlationId);
+            throw;
+        }
 
         var eventCorrelationId = headerCorrelationId ?? jobId;
         var eventGridEvent = new EventGridEvent(
@@ -65,7 +74,16 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
                 correlationId = eventCorrelationId.ToString()
             }));
 
-        await _eventGridPublisher.SendEventAsync(eventGridEvent, ct);
+        try
+        {
+            await _eventGridPublisher.SendEventAsync(eventGridEvent, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Event Grid publish failed — JobType={JobType}, JobId={JobId}", "move", jobId);
+            await TryCleanupJobAsync(jobId, ct);
+            throw;
+        }
 
         stopwatch.Stop();
         _logger.LogInformation(
@@ -77,6 +95,18 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
             "move",
             "Submitted",
             $"/api/jobs/{jobId}/status"), 202, cancellation: ct);
+    }
+
+    private async Task TryCleanupJobAsync(Guid jobId, CancellationToken ct)
+    {
+        try
+        {
+            await _jobsService.TryDeleteAsync(jobId, ct);
+        }
+        catch (Exception cleanupEx)
+        {
+            _logger.LogError(cleanupEx, "Best-effort job cleanup also failed — JobId={JobId}", jobId);
+        }
     }
 
     private Guid? ExtractCorrelationId()
