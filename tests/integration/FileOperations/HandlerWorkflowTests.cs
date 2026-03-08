@@ -257,7 +257,7 @@ public class HandlerWorkflowTests : IClassFixture<WebApplicationFactory<Program>
     {
         var (client, _, _) = CreateTestClient();
 
-        var response = await client.GetAsync("/health");
+        var response = await client.GetAsync("/health/redis");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -284,7 +284,7 @@ public class HandlerWorkflowTests : IClassFixture<WebApplicationFactory<Program>
             });
         }).CreateClient();
 
-        var response = await client.GetAsync("/health");
+        var response = await client.GetAsync("/health/redis");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
