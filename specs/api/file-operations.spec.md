@@ -563,6 +563,11 @@ learning project.
   the job ID and exception details.
 - All log entries MUST use structured logging via `ILogger` with
   semantic message templates (constitution §6.4.1).
+- The API MUST integrate with .NET Aspire ServiceDefaults for
+  OpenTelemetry export (logs, metrics, traces) to the Aspire
+  Dashboard during local development. The AppHost project
+  (`aspire/AppHost/`) orchestrates the API and Redis container,
+  exposing the dashboard at the default Aspire port.
 
 ### 8.3. Security
 
@@ -596,11 +601,12 @@ implement rate-limiting middleware.
 
 ### 8.6. Availability
 
-Availability and uptime requirements are not defined for this
-learning project. No SLA, health-check endpoint, or readiness
-probe is specified. These concerns are deferred to a future
-specification amendment if the project evolves beyond learning
-scope.
+The API provides health check endpoints via .NET Aspire
+ServiceDefaults (`/health` for readiness, `/alive` for liveness)
+plus a custom `/health/redis` endpoint that probes Redis
+connectivity. These endpoints are available when running the API
+standalone or via the Aspire AppHost. Uptime SLAs are not defined
+for this learning project.
 
 ## 9. Constraints
 
