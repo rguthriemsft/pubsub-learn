@@ -7,6 +7,8 @@ using PortalJobSystem.JobsService;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Services.AddFastEndpoints();
 builder.Services.SwaggerDocument(o =>
 {
@@ -104,8 +106,10 @@ app.UseFastEndpoints(c =>
 
 app.UseSwaggerGen();
 
+app.MapDefaultEndpoints();
+
 // Health check endpoint — verifies Redis connectivity via IJobsService probe
-app.MapGet("/health", async (IJobsService jobsService, CancellationToken ct) =>
+app.MapGet("/health/redis", async (IJobsService jobsService, CancellationToken ct) =>
 {
     try
     {

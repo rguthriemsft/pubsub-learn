@@ -1,4 +1,12 @@
 <Solution>
+  <Folder Name="/aspire/">
+    <Folder Name="/aspire/AppHost/">
+      <Project Path="aspire/AppHost/PortalJobSystem.AppHost.csproj" />
+    </Folder>
+    <Folder Name="/aspire/ServiceDefaults/">
+      <Project Path="aspire/ServiceDefaults/PortalJobSystem.ServiceDefaults.csproj" />
+    </Folder>
+  </Folder>
   <Folder Name="/backend/" />
   <Folder Name="/backend/api/">
     <Project Path="backend/api/FileOperationsApi.csproj" />

@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\JobsService\PortalJobSystem.JobsService.csproj" />
+    <ProjectReference Include="..\..\aspire\ServiceDefaults\PortalJobSystem.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>
