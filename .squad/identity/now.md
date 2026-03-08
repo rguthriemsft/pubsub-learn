@@ -1,9 +1,9 @@
 ---
-updated_at: 2026-03-06T17:50:02.872Z
-focus_area: Initial setup
+updated_at: 2026-03-07T05:22:46Z
+focus_area: Team setup complete
 active_issues: []
 ---
 
 # What We're Focused On
 
-Getting started. Updated by coordinator at session start.
+Team hired. Portal job processing system — C#/.NET 10, FastEndpoints, Azure Event Grid, Redis, Azure SQL. Spec Kit pipeline ready.
