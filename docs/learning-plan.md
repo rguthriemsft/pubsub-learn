@@ -762,6 +762,12 @@ Repeat these steps for every feature in the table above:
 **Step 1 — Branch and specify**: Create a new feature branch from
 main. Run `/speckit.specify` with the feature description.
 
+**Step 1b — Spec Review (Parker)**: Run the Quality Gate agent
+(`gilfoyle` or `code-review`) against the spec. Parker reviews for
+completeness, contradictions, missing edge cases, and security gaps.
+Fix findings before proceeding — catching issues here is 10× cheaper
+than catching them in code.
+
 **Step 2 — Clarify**: `@speckit.clarify` — point it at the spec.
 It identifies ambiguities and asks focused questions. Answer each;
 the agent updates the spec in place.
@@ -801,13 +807,21 @@ scribe) in parallel. Monitor progress with `squad status` or the
 interactive shell. Keep agent task scopes to **5–8 tasks max** per
 wave to avoid debugging spirals.
 
-**Step 8 — Review**: The Squad team reviews during implementation.
-After all tasks complete, run a formal review:
-1. Quality Gate agent — reviews generated code against the spec
-   for async correctness, DI patterns, idempotency, test coverage
-2. API Reviewer / Lead agent — validates that architecture boundaries
-   are respected, no cross-layer violations
-3. Fix any findings and re-run review until clean
+**Step 8 — Review (Parker + Dallas)**: Two mandatory review gates
+before any PR is created:
+
+1. **Parker (Quality Gate)** — invoke the `gilfoyle` agent on the
+   implementation. Reviews for async correctness, DI patterns,
+   idempotency, error handling, test coverage, and security. Parker
+   is brutal and will reject anything that smells wrong.
+2. **Dallas (API Reviewer)** — invoke `code-review` agent to validate
+   architecture boundaries, REST contract compliance, and no
+   cross-layer violations.
+3. Fix all findings and re-run until both reviewers pass.
+
+> **Why this was missing**: Features 1–4 shipped without Parker or
+> Dallas review because nobody explicitly invoked the agents. These
+> steps are now **mandatory** — no PR without both reviews passing.
 
 **Step 9 — Analyze and merge**: Run `@speckit.analyze` across all
 specs, plans, and tasks to catch cross-artifact inconsistencies.
