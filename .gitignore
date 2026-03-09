@@ -1,6 +1,6 @@
-# Squad: ignore generated logs
-.squad/orchestration-log/
-.squad/log/
+# Squad: entire runtime directory (charters, decisions, inboxes, logs)
+# Squad files are local-only — the CI guard blocks them from main anyway.
+.squad/
 
 # .NET build output
 bin/
