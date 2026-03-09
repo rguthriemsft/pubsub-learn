@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using PortalJobSystem.Workers.Models;
+using PortalJobSystem.Workers.Pipeline;
 
 namespace PortalJobSystem.Workers.Handlers;
 
@@ -31,8 +32,17 @@ public sealed class MoveFileHandler : IFileOperationHandler
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var sourcePath = parameters.GetProperty("sourcePath").GetString();
-        var destinationPath = parameters.GetProperty("destinationPath").GetString();
+        if (!PathValidator.TryGetValidPath(parameters, "sourcePath", out var sourcePath, out var error))
+        {
+            return Task.FromResult(OperationResult.Failure(new OperationError(
+                ErrorCodes.InvalidParameters, error, "validation", false)));
+        }
+
+        if (!PathValidator.TryGetValidPath(parameters, "destinationPath", out var destinationPath, out error))
+        {
+            return Task.FromResult(OperationResult.Failure(new OperationError(
+                ErrorCodes.InvalidParameters, error, "validation", false)));
+        }
 
         _logger.LogInformation(
             "[Simulated] Moving file from {SourcePath} to {DestinationPath} for job {JobId}",

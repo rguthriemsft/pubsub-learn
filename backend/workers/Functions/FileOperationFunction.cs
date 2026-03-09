@@ -135,7 +135,7 @@ public sealed class FileOperationFunction
                 async ct => await _idempotencyGuard.ShouldProcessAsync(jobId, ct),
                 cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Failed to {Operation} for job {JobId}: {ExceptionMessage}",
                 "check idempotency", jobId, ex.Message);
@@ -168,7 +168,7 @@ public sealed class FileOperationFunction
             _logger.LogInformation("Job {JobId} already in {CurrentState}, skipping", jobId, JobState.Processing);
             return;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Redis retries exhausted — persist error, publish JobFailed
             _logger.LogError(ex, "Failed to {Operation} for job {JobId}: {ExceptionMessage}",
@@ -233,6 +233,17 @@ public sealed class FileOperationFunction
             return;
         }
 
+        // Step 6b: Check for handler validation failure
+        if (!result.Success)
+        {
+            _logger.LogError("Job {JobId} failed with {ErrorCode}: {ErrorMessage}",
+                jobId, result.Error!.Code, result.Error.Message);
+
+            await TransitionToFailedAndPublishAsync(
+                jobId, jobType, correlationId, result.Error, stopwatch, cancellationToken);
+            return;
+        }
+
         // Steps 8+9: Persist result and transition to Completed
         try
         {
@@ -243,7 +254,7 @@ public sealed class FileOperationFunction
 
             _logger.LogInformation("Job {JobId} transitioned to {NewState}", jobId, JobState.Completed);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Failed to {Operation} for job {JobId}: {ExceptionMessage}",
                 "persist result", jobId, ex.Message);

@@ -10,11 +10,6 @@ namespace PortalJobSystem.Workers.Resilience;
 public static class ResiliencePolicies
 {
     /// <summary>
-    /// The key used to register/resolve the infrastructure retry pipeline from DI.
-    /// </summary>
-    public const string InfrastructureRetryKey = "infrastructure-retry";
-
-    /// <summary>
     /// Creates the standard infrastructure retry pipeline with exponential backoff and jitter.
     /// </summary>
     /// <returns>A configured <see cref="ResiliencePipeline"/>.</returns>

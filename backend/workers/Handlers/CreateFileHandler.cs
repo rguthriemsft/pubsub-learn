@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using PortalJobSystem.Workers.Models;
+using PortalJobSystem.Workers.Pipeline;
 
 namespace PortalJobSystem.Workers.Handlers;
 
@@ -31,7 +32,12 @@ public sealed class CreateFileHandler : IFileOperationHandler
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var path = parameters.GetProperty("path").GetString();
+        if (!PathValidator.TryGetValidPath(parameters, "path", out var path, out var error))
+        {
+            return Task.FromResult(OperationResult.Failure(new OperationError(
+                ErrorCodes.InvalidParameters, error, "validation", false)));
+        }
+
         var content = parameters.TryGetProperty("content", out var contentElement)
             ? contentElement.GetString() ?? ""
             : "";

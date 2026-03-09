@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using PortalJobSystem.Workers.Models;
+using PortalJobSystem.Workers.Pipeline;
 
 namespace PortalJobSystem.Workers.Handlers;
 
@@ -31,8 +32,17 @@ public sealed class UploadFileHandler : IFileOperationHandler
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var destinationPath = parameters.GetProperty("destinationPath").GetString();
-        var blobReference = parameters.GetProperty("blobReference").GetString();
+        if (!PathValidator.TryGetValidPath(parameters, "destinationPath", out var destinationPath, out var error))
+        {
+            return Task.FromResult(OperationResult.Failure(new OperationError(
+                ErrorCodes.InvalidParameters, error, "validation", false)));
+        }
+
+        if (!PathValidator.TryGetRequiredString(parameters, "blobReference", out var blobReference, out error))
+        {
+            return Task.FromResult(OperationResult.Failure(new OperationError(
+                ErrorCodes.InvalidParameters, error, "validation", false)));
+        }
 
         _logger.LogInformation(
             "[Simulated] Uploading from staging {BlobReference} to {DestinationPath} for job {JobId}",
