@@ -17,6 +17,14 @@ public sealed class EmptyBodyPreProcessor : IGlobalPreProcessor
             return;
 
         var request = context.HttpContext.Request;
+
+        // Only enforce body requirement for methods that carry a body (POST, PUT, PATCH)
+        if (!HttpMethods.IsPost(request.Method) &&
+            !HttpMethods.IsPut(request.Method) &&
+            !HttpMethods.IsPatch(request.Method))
+        {
+            return;
+        }
         if (request.ContentLength == 0 || (!request.Body.CanSeek && request.ContentLength is null or 0))
         {
             await SendEmptyBodyError(context.HttpContext, ct);
