@@ -118,12 +118,14 @@ Portal (polling)
 
 | Layer       | Technology                            |
 | ----------- | ------------------------------------- |
-| Frontend    | React SPA                             |
+| Frontend    | React SPA + Fluent UI React v9        |
 | API         | ASP.NET Web API + FastEndpoints       |
 | Messaging   | Azure Event Grid (Custom Topic)       |
 | Worker      | Azure Functions (EventGrid / Durable) |
 | Cache       | Azure Cache for Redis (Basic C0)      |
 | Database    | Azure SQL Database (Serverless)       |
+|             | Local dev: SQL Server container (Aspire-managed) |
+| Observability | OpenTelemetry → Aspire Dashboard (local) / Azure Monitor (prod) |
 | Infra       | Bicep                                 |
 | Language    | C# / .NET 10                          |
 | Dev Tooling | VS Code + GitHub Copilot              |
@@ -752,7 +754,7 @@ Complete each row end-to-end before starting the next:
 | 1 | `features/file-operations-spec` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 2 | `features/file-operations-spec` | `specs/api/jobs-service.spec.md` | Shared | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ⬚ | ✅ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
-| 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
 | 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
 
 ### Workflow for Each Feature
@@ -845,22 +847,22 @@ Fix findings before proceeding to the next feature.
 - [x] Feature spec 1/5: `file-operations.spec.md` with passing checklist
 - [x] Feature spec 2/5: `jobs-service.spec.md` with passing checklist
 - [ ] Feature spec 3/5: `job-status.spec.md` with passing checklist
-- [ ] Feature spec 4/5: `file-workers.spec.md` with passing checklist
+- [x] Feature spec 4/5: `file-workers.spec.md` with passing checklist
 - [ ] Feature spec 5/5: `portal-ui.spec.md` with passing checklist
 - [x] Technical plan 1/5: `file-operations`
 - [x] Technical plan 2/5: `jobs-service`
 - [ ] Technical plan 3/5: `job-status`
-- [ ] Technical plan 4/5: `file-workers`
+- [x] Technical plan 4/5: `file-workers` (3 ADRs, 54 tasks, 8 phases)
 - [ ] Technical plan 5/5: `portal-ui`
 - [x] Task list 1/5: `file-operations` (70 tasks)
 - [x] Task list 2/5: `jobs-service` (58 tasks)
 - [ ] Task list 3/5: `job-status`
-- [ ] Task list 4/5: `file-workers`
+- [x] Task list 4/5: `file-workers` (54 tasks)
 - [ ] Task list 5/5: `portal-ui`
 - [x] Implementation 1/5: `file-operations` — reviewed and merged (250 tests, PR #3)
 - [x] Implementation 2/5: `jobs-service` — reviewed and merged (250 tests, PR #3)
 - [ ] Implementation 3/5: `job-status` — reviewed and merged
-- [ ] Implementation 4/5: `file-workers` — reviewed and merged
+- [x] Implementation 4/5: `file-workers` — 64 unit tests, pending PR
 - [ ] Implementation 5/5: `portal-ui` — reviewed and merged
 - [ ] Clean cross-artifact analysis after all features merged
 - [x] Squad team formed and exercised for multi-agent implementation

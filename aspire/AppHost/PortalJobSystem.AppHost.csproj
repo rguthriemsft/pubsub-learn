@@ -13,10 +13,12 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" Version="13.1.2" />
     <PackageReference Include="Aspire.Hosting.Redis" Version="13.1.2" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" Version="13.1.2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\backend\api\FileOperationsApi.csproj" />
+    <ProjectReference Include="..\..\backend\workers\PortalJobSystem.Workers.csproj" />
   </ItemGroup>
 
 </Project>

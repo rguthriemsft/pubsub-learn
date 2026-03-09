@@ -87,7 +87,11 @@ event consumers. Producers publish; consumers subscribe independently.
 the versioning strategy defined in Section 8.3.
 
 4.5. All event consumers MUST be idempotent. Processing the same event
-more than once MUST produce the same observable outcome.
+more than once MUST produce the same observable outcome. The
+idempotency key is defined by each feature specification — it MAY be
+the Event Grid envelope `id` or a domain-specific key (e.g., `jobId`)
+depending on the deduplication semantics required. The feature
+specification MUST document which key is used and why.
 
 4.6. Event payloads MUST be self-contained. Consumers MUST NOT require
 out-of-band lookups to interpret an event's core meaning.
@@ -160,16 +164,25 @@ retries safely. This requires:
 
 ### 6.4. Observability
 
-6.4.1. All Azure Functions MUST emit structured log entries using
+6.4.1. All components MUST use OpenTelemetry for logging, tracing, and
+metrics. The Aspire ServiceDefaults project provides the standard
+configuration via `AddServiceDefaults()`. All new projects MUST call
+this method during host setup.
+
+6.4.2. All Azure Functions MUST emit structured log entries using
 `ILogger` with semantic message templates.
 
-6.4.2. All cross-service operations MUST propagate correlation
+6.4.3. All cross-service operations MUST propagate correlation
 identifiers.
 
-6.4.3. Key business operations MUST record duration metrics.
+6.4.4. Key business operations MUST record duration metrics.
 
-6.4.4. Error conditions MUST be logged with sufficient context for
+6.4.5. Error conditions MUST be logged with sufficient context for
 diagnosis without access to the runtime environment.
+
+6.4.6. Local development MUST use the Aspire Dashboard for trace
+visualization, log aggregation, and metrics. Production deployments
+MUST export telemetry to Azure Monitor via OTLP.
 
 ### 6.5. Code Standards
 
@@ -178,6 +191,23 @@ diagnosis without access to the runtime environment.
 - All public API surfaces MUST include XML documentation comments.
 - Magic strings and numbers are prohibited; use constants or
   configuration.
+
+### 6.6. Frontend Standards
+
+6.6.1. The Portal SPA MUST use React as the UI framework and Microsoft
+Fluent UI React v9 (`@fluentui/react-components`) as the component
+library.
+
+6.6.2. All UI elements MUST use Fluent UI components. Custom HTML
+elements or third-party UI component libraries MUST NOT be used when
+a Fluent UI equivalent exists.
+
+6.6.3. Fluent UI Storybook (https://storybooks.fluentui.dev/react/)
+is the authoritative reference for component APIs and usage patterns.
+
+6.6.4. Theme tokens from `@fluentui/react-theme` MUST be used for
+colors, spacing, and typography. Hardcoded CSS values for these
+properties are prohibited.
 
 ## 7. Azure Cost Discipline
 
@@ -199,6 +229,23 @@ exceeded without documented justification:
 7.3. Always-on services (e.g., Premium Functions, Standard Redis) MUST
 NOT be provisioned unless the infrastructure specification documents
 the workload characteristics that require them.
+
+### 7.6. Local Development Parity
+
+7.6.1. Local development MUST use containerized equivalents of Azure
+services managed by .NET Aspire. The Aspire AppHost is the single
+entry point for local development and orchestrates all dependencies.
+
+7.6.2. Local service substitutions:
+
+| Azure Service       | Local Container                      |
+| ------------------- | ------------------------------------ |
+| Azure Cache for Redis | Redis container (Aspire-managed)   |
+| Azure SQL Database  | SQL Server container (Aspire-managed)|
+
+7.6.3. Connection strings for containerized services are injected by
+Aspire via `WithReference()`. Application code MUST NOT contain
+environment-specific connection strings.
 
 7.4. All Bicep templates MUST include comments referencing the
 infrastructure specification section that authorizes each resource and
@@ -361,6 +408,19 @@ Constraints:
   - Conform to constitution
 ```
 
+### 11.7. Task Completion Discipline
+
+11.7.1. Squad agents MUST NOT skip, defer, or partially complete tasks
+from an approved task list without explicit human approval.
+
+11.7.2. When a task cannot be completed as specified, the agent MUST
+stop and ask the human for clarification or a scope decision. Silently
+dropping tasks is prohibited.
+
+11.7.3. If an agent determines a task is unnecessary or redundant, it
+MUST document the reasoning and request human confirmation before
+skipping it.
+
 ## 12. Governance
 
 12.1. This constitution supersedes all other engineering practices,
@@ -388,4 +448,4 @@ with this constitution.
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.1.1 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02
+**Version**: 1.2.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-09

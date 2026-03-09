@@ -94,6 +94,7 @@ A job progresses through exactly these states:
 ```
 Submitted → Processing → Completed
                        → Failed
+Submitted → Failed (infrastructure error before processing begins)
 ```
 
 - `Submitted`: Job created by the Jobs Service; event published.
@@ -101,7 +102,10 @@ Submitted → Processing → Completed
 - `Completed`: Worker finished successfully; result persisted.
 - `Failed`: Worker encountered an unrecoverable error.
 
-No other states are permitted without a specification amendment.
+The `Submitted → Failed` transition covers cases where infrastructure
+(Redis, SQL) is unavailable before the worker can begin processing.
+No other states or transitions are permitted without a specification
+amendment.
 
 ### Recovery
 
@@ -140,7 +144,9 @@ consumers (Worker Functions).
 
 4.3. **Idempotent Processing**: Worker Functions MUST produce the same
 observable outcome when processing the same event more than once.
-Duplicate detection MUST use the `id` as the idempotency key.
+The idempotency key is defined by the feature specification governing
+each worker (see constitution §4.5). For file workers, the `jobId`
+is the idempotency key because it maps to the domain-level job state.
 
 4.4. **Async-First**: All I/O-bound operations MUST use async/await.
 Synchronous blocking calls are prohibited in production code.
@@ -161,7 +167,8 @@ contracts.
 
 | Layer            | Technology                          | Justification                     |
 | ---------------- | ----------------------------------- | --------------------------------- |
-| Frontend         | React SPA                           | Interactive portal UI             |
+| Frontend         | React SPA + Fluent UI React v9       | Interactive portal UI, Microsoft  |
+|                  |                                     | design system consistency         |
 | Operation APIs   | ASP.NET Web API + FastEndpoints     | Structured endpoints, minimal API |
 | Jobs Service     | Shared C# library (NuGet package)   | Job lifecycle management for API  |
 |                  |                                     | and Worker layers                 |
@@ -171,12 +178,18 @@ contracts.
 | Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
 | Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
 | Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
+|                  | Local dev: SQL Server container      | Aspire-managed, parity with Azure |
 | Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage and staging  |
 |                  |                                     | container for upload operations   |
+| Observability    | OpenTelemetry (OTLP)                | Traces, metrics, logs to Aspire   |
+|                  |                                     | Dashboard (local) / Azure Monitor |
+|                  |                                     | (production)                      |
 | Infrastructure   | Bicep                               | Declarative Azure IaC             |
 | Language         | C# / .NET 10                        | Long-term support runtime         |
 | Dev Tooling      | VS Code, GitHub Copilot             | AI-assisted development           |
-| Methodology      | GitHub Spec Kit                     | Spec-driven workflow              |
+| Dev Orchestration| .NET Aspire                         | Local dev, service discovery,     |
+|                  |                                     | OpenTelemetry dashboard           |
+| Methodology      | GitHub Spec Kit + Squad             | Spec-driven multi-agent workflow  |
 
 ## 6. Component Boundaries
 
@@ -253,10 +266,16 @@ Operation handlers MUST NOT execute the file operation directly.
 - Returns job status, including state, timestamps, and `jobType`.
 - MUST NOT write to Redis or SQL.
 
-### 6.5. Portal SPA (React)
+### 6.5. Portal SPA (React + Fluent UI)
 
 - Provides UI for initiating file operations (move, create, upload,
   delete).
+- MUST use Microsoft Fluent UI React v9 (@fluentui/react-components)
+  as the component library. All UI elements (buttons, inputs, dialogs,
+  data grids, navigation) MUST use Fluent UI components rather than
+  custom HTML or third-party UI libraries.
+  - Storybook reference: https://storybooks.fluentui.dev/react/
+  - GitHub: https://github.com/microsoft/fluentui
 - Calls the appropriate Operation API endpoint for each action.
 - Polls Status API for job progress.
 - Displays job status and notifications to the user.
@@ -275,8 +294,15 @@ Operation handlers MUST NOT execute the file operation directly.
 
 ### 7.1. Observability
 
+- All components MUST use OpenTelemetry for structured logging, distributed
+  tracing, and metrics collection. The .NET Aspire ServiceDefaults project
+  configures OpenTelemetry with OTLP export, making telemetry visible in
+  the Aspire Dashboard during local development and routable to Azure
+  Monitor / Application Insights in production.
 - All Azure Functions MUST emit structured log entries via `ILogger`
-  with semantic message templates.
+  with semantic message templates. OpenTelemetry captures these
+  automatically when `AddOpenTelemetry()` is configured on the logging
+  pipeline.
 - All operations MUST propagate a correlation ID across API calls,
   events, and database writes. The correlation ID defaults to the
   job ID (GUID). Callers MAY supply an external correlation ID via
@@ -290,6 +316,11 @@ Operation handlers MUST NOT execute the file operation directly.
 - Errors MUST be logged with sufficient context for diagnosis,
   including: correlation ID, job ID, job type, job state, error
   code or exception type, and component name.
+- Local development: Aspire Dashboard provides real-time trace
+  visualization, log aggregation, and metrics. No additional setup
+  required — `AddServiceDefaults()` configures everything.
+- Production: OTLP exporter sends telemetry to Azure Monitor.
+  Connection string configured via `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 ### 7.2. Error Handling
 
