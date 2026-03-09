@@ -37,4 +37,7 @@
   <Folder Name="/tests/unit/JobsService/">
     <Project Path="tests/unit/JobsService/PortalJobSystem.JobsService.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/tests/unit/Workers/">
+    <Project Path="tests/unit/Workers/PortalJobSystem.Workers.UnitTests.csproj" />
+  </Folder>
 </Solution>
