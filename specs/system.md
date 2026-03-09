@@ -167,7 +167,8 @@ contracts.
 
 | Layer            | Technology                          | Justification                     |
 | ---------------- | ----------------------------------- | --------------------------------- |
-| Frontend         | React SPA                           | Interactive portal UI             |
+| Frontend         | React SPA + Fluent UI React v9       | Interactive portal UI, Microsoft  |
+|                  |                                     | design system consistency         |
 | Operation APIs   | ASP.NET Web API + FastEndpoints     | Structured endpoints, minimal API |
 | Jobs Service     | Shared C# library (NuGet package)   | Job lifecycle management for API  |
 |                  |                                     | and Worker layers                 |
@@ -265,10 +266,16 @@ Operation handlers MUST NOT execute the file operation directly.
 - Returns job status, including state, timestamps, and `jobType`.
 - MUST NOT write to Redis or SQL.
 
-### 6.5. Portal SPA (React)
+### 6.5. Portal SPA (React + Fluent UI)
 
 - Provides UI for initiating file operations (move, create, upload,
   delete).
+- MUST use Microsoft Fluent UI React v9 (@fluentui/react-components)
+  as the component library. All UI elements (buttons, inputs, dialogs,
+  data grids, navigation) MUST use Fluent UI components rather than
+  custom HTML or third-party UI libraries.
+  - Storybook reference: https://storybooks.fluentui.dev/react/
+  - GitHub: https://github.com/microsoft/fluentui
 - Calls the appropriate Operation API endpoint for each action.
 - Polls Status API for job progress.
 - Displays job status and notifications to the user.

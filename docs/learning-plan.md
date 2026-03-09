@@ -118,7 +118,7 @@ Portal (polling)
 
 | Layer       | Technology                            |
 | ----------- | ------------------------------------- |
-| Frontend    | React SPA                             |
+| Frontend    | React SPA + Fluent UI React v9        |
 | API         | ASP.NET Web API + FastEndpoints       |
 | Messaging   | Azure Event Grid (Custom Topic)       |
 | Worker      | Azure Functions (EventGrid / Durable) |

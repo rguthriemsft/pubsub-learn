@@ -192,6 +192,23 @@ MUST export telemetry to Azure Monitor via OTLP.
 - Magic strings and numbers are prohibited; use constants or
   configuration.
 
+### 6.6. Frontend Standards
+
+6.6.1. The Portal SPA MUST use React as the UI framework and Microsoft
+Fluent UI React v9 (`@fluentui/react-components`) as the component
+library.
+
+6.6.2. All UI elements MUST use Fluent UI components. Custom HTML
+elements or third-party UI component libraries MUST NOT be used when
+a Fluent UI equivalent exists.
+
+6.6.3. Fluent UI Storybook (https://storybooks.fluentui.dev/react/)
+is the authoritative reference for component APIs and usage patterns.
+
+6.6.4. Theme tokens from `@fluentui/react-theme` MUST be used for
+colors, spacing, and typography. Hardcoded CSS values for these
+properties are prohibited.
+
 ## 7. Azure Cost Discipline
 
 7.1. All Azure services MUST use consumption-based or serverless SKUs
