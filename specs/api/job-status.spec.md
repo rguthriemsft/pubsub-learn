@@ -70,12 +70,11 @@ The Job Status API MUST NOT:
 
 | Parameter | Type   | Required | Constraints                      |
 | --------- | ------ | -------- | -------------------------------- |
-| `id`      | string | MUST     | Valid GUID v4, lowercase dashed format (36 characters). Invalid format returns 400. |
+| `id`      | string | MUST     | Valid GUID in dashed format (36 characters). Invalid format returns 400. |
 
 #### Success Response (200 OK)
 
-Returned when the job is found in Redis or SQL (via Jobs Service
-fallback).
+Returned when the job is found via the Jobs Service.
 
 ```json
 {
@@ -137,8 +136,8 @@ are included:
 | `updatedAt`  | string         | Always             | ISO 8601 UTC timestamp            |
 | `completedAt`| string         | Completed only     | ISO 8601 UTC timestamp            |
 | `failedAt`   | string         | Failed only        | ISO 8601 UTC timestamp            |
-| `result`     | object         | Completed only     | Operation-specific result data    |
-| `error`      | object         | Failed only        | Structured error with code, message, category, retryable |
+| `result`     | object         | Completed only     | Operation-specific result data (opaque JSON pass-through from worker — see file-workers.spec.md §9) |
+| `error`      | object         | Failed only        | Structured error details (opaque JSON pass-through from worker — see file-workers.spec.md §9) |
 
 The following `JobRecord` fields MUST NOT appear in the response:
 
@@ -150,7 +149,7 @@ The following `JobRecord` fields MUST NOT appear in the response:
 
 #### Not Found Response (404)
 
-Returned when the job ID is not found in Redis or SQL.
+Returned when the job ID is not found via the Jobs Service.
 
 ```json
 {
@@ -160,7 +159,7 @@ Returned when the job ID is not found in Redis or SQL.
 }
 ```
 
-This follows the RFC 7807 Problem Details format used by all other
+This follows the RFC 9457 Problem Details format used by all other
 endpoints in this project.
 
 #### Bad Request Response (400)
@@ -266,12 +265,10 @@ Error responses (400, 404, 405, 500) SHOULD include
 
 ### 7.1. Job ID Format
 
-The `{id}` path parameter MUST be validated as a GUID v4 in
-lowercase dashed format (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`,
-36 characters).
-
-Validation uses `Guid.TryParse()`. If parsing fails, the endpoint
-returns 400 Bad Request (§4.1) without calling the Jobs Service.
+The `{id}` path parameter MUST be validated as a well-formed GUID
+in dashed format (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`,
+36 characters). If validation fails, the endpoint returns 400 Bad
+Request (§4.1) without calling the Jobs Service.
 
 ### 7.2. No Request Body
 
@@ -299,7 +296,9 @@ it is ignored (standard HTTP GET behavior).
 - All log entries MUST use structured logging via `ILogger` with
   semantic message templates (constitution §6.4.1).
 - Duration metrics MUST be recorded for each request
-  (system.md §7.1).
+  (system.md §7.1). HTTP request duration is captured automatically
+  by OpenTelemetry via `AddServiceDefaults()`. No additional custom
+  duration metric is required for this endpoint.
 
 ### 8.3. Security
 
@@ -326,6 +325,8 @@ requests produce the same result without side effects.
 - MUST use the Jobs Service for all job state reads
   (system.md §6.2).
 - All I/O MUST be async (constitution §6.1).
+- The request's `CancellationToken` MUST be propagated to all async
+  service calls.
 - Nullable reference types MUST be enabled (constitution §6.5).
 - All public API surfaces MUST include XML documentation comments
   (constitution §6.5).
@@ -419,6 +420,18 @@ automated coverage but MUST NOT be the sole verification method.
 **When** `GET /api/jobs/{id}/status` is called
 **Then** the response is 500 Internal Server Error
 **And** the error is logged at Error level with the job ID
+
+### 10.11. Orphaned Job (TTL Expired, No SQL Record)
+
+**Given** a job that was stuck in `Processing` and its Redis TTL
+has expired
+**And** no corresponding record exists in SQL
+**When** `GET /api/jobs/{id}/status` is called
+**Then** the response is 404 Not Found
+
+> **Note**: This is a valid system state per system.md §3 Recovery.
+> The Portal SPA should handle 404 for a previously-known job ID
+> as an indication that the job's state is no longer available.
 
 ## 11. Cross-References
 
