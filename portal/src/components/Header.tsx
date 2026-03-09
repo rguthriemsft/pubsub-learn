@@ -3,20 +3,20 @@ import { makeStyles, tokens, shorthands, Text } from '@fluentui/react-components
 const useStyles = makeStyles({
   header: {
     height: '48px',
-    backgroundColor: '#0078d4',
+    backgroundColor: tokens.colorBrandBackground,
     display: 'flex',
     alignItems: 'center',
-    ...shorthands.padding('0', '16px'),
-    ...shorthands.gap('12px'),
+    ...shorthands.padding('0', tokens.spacingHorizontalL),
+    ...shorthands.gap(tokens.spacingHorizontalM),
     flexShrink: 0,
   },
   title: {
-    color: '#ffffff',
+    color: tokens.colorNeutralForegroundOnBrand,
     fontWeight: tokens.fontWeightSemibold,
     fontSize: tokens.fontSizeBase400,
   },
   subtitle: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: tokens.colorNeutralForeground2BrandSelected,
     fontSize: tokens.fontSizeBase200,
   },
 });

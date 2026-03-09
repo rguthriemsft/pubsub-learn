@@ -755,7 +755,7 @@ Complete each row end-to-end before starting the next:
 | 2 | `features/file-operations-spec` | `specs/api/jobs-service.spec.md` | Shared | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
 | 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 5 | `005-portal-ui` | `specs/portal/portal-ui.spec.md` | Portal | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ | ⬚ |
+| 5 | `005-portal-ui` | `specs/portal/spec.md` | Portal | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
 
 ### Workflow for Each Feature
 
@@ -848,22 +848,22 @@ Fix findings before proceeding to the next feature.
 - [x] Feature spec 2/5: `jobs-service.spec.md` with passing checklist
 - [x] Feature spec 3/5: `job-status.spec.md` with passing checklist
 - [x] Feature spec 4/5: `file-workers.spec.md` with passing checklist
-- [ ] Feature spec 5/5: `portal-ui.spec.md` with passing checklist
+- [x] Feature spec 5/5: `portal-ui.spec.md` with passing checklist
 - [x] Technical plan 1/5: `file-operations`
 - [x] Technical plan 2/5: `jobs-service`
 - [x] Technical plan 3/5: `job-status`
 - [x] Technical plan 4/5: `file-workers` (3 ADRs, 54 tasks, 8 phases)
-- [ ] Technical plan 5/5: `portal-ui`
+- [x] Technical plan 5/5: `portal-ui`
 - [x] Task list 1/5: `file-operations` (70 tasks)
 - [x] Task list 2/5: `jobs-service` (58 tasks)
 - [x] Task list 3/5: `job-status`
 - [x] Task list 4/5: `file-workers` (54 tasks)
-- [ ] Task list 5/5: `portal-ui`
+- [x] Task list 5/5: `portal-ui`
 - [x] Implementation 1/5: `file-operations` — reviewed and merged (250 tests, PR #3)
 - [x] Implementation 2/5: `jobs-service` — reviewed and merged (250 tests, PR #3)
 - [x] Implementation 3/5: `job-status` — 11 contract tests, Parker reviewed
 - [x] Implementation 4/5: `file-workers` — 83 unit tests, Parker reviewed, merged (PR #4)
-- [ ] Implementation 5/5: `portal-ui` — reviewed and merged
+- [x] Implementation 5/5: `portal-ui` — 25 Vitest tests, Parker reviewing
 - [ ] Clean cross-artifact analysis after all features merged
 - [x] Squad team formed and exercised for multi-agent implementation
 - [x] `.squad/decisions.md` populated with implementation choices

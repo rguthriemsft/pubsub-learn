@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import {
   Button,
   Card,
@@ -23,21 +23,32 @@ const useStyles = makeStyles({
   form: {
     display: 'flex',
     flexDirection: 'column',
-    ...shorthands.gap('16px'),
+    ...shorthands.gap(tokens.spacingVerticalL),
     maxWidth: '600px',
   },
   content: {
-    ...shorthands.padding('16px'),
+    ...shorthands.padding(tokens.spacingHorizontalL),
   },
   actions: {
     display: 'flex',
-    ...shorthands.gap('8px'),
+    ...shorthands.gap(tokens.spacingHorizontalS),
   },
   acceptedCard: {
     backgroundColor: tokens.colorNeutralBackground2,
-    ...shorthands.padding('12px'),
-    ...shorthands.borderRadius('4px'),
-    ...shorthands.margin('8px', '0'),
+    ...shorthands.padding(tokens.spacingHorizontalM),
+    ...shorthands.borderRadius(tokens.borderRadiusMedium),
+    ...shorthands.margin(tokens.spacingVerticalS, '0'),
+  },
+  descriptionText: {
+    color: tokens.colorNeutralForeground3,
+  },
+  jobIdText: {
+    display: 'block',
+    fontFamily: tokens.fontFamilyMonospace,
+  },
+  statusUrlText: {
+    display: 'block',
+    color: tokens.colorNeutralForeground3,
   },
 });
 
@@ -57,7 +68,7 @@ export function OperationForm({ operationType }: OperationFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const polling = useJobPolling();
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setSourcePath('');
     setDestinationPath('');
     setContent('');
@@ -66,14 +77,52 @@ export function OperationForm({ operationType }: OperationFormProps) {
     setError(null);
     setFieldErrors({});
     polling.stopPolling();
+  }, [polling.stopPolling]);
+
+  // C-09: Reset form state when operation type changes
+  useEffect(() => {
+    resetForm();
+  }, [operationType]);
+
+  const validate = (): boolean => {
+    const errors: Record<string, string[]> = {};
+
+    if (operationType === 'move' || operationType === 'delete') {
+      if (!sourcePath.trim()) {
+        errors['sourcePath'] = ['Source path is required.'];
+      }
+    }
+
+    if (operationType === 'move' || operationType === 'create' || operationType === 'upload') {
+      if (!destinationPath.trim()) {
+        errors['destinationPath'] = [
+          operationType === 'create' ? 'File path is required.' : 'Destination path is required.',
+        ];
+      }
+    }
+
+    if (operationType === 'upload') {
+      if (!blobReference.trim()) {
+        errors['blobReference'] = ['Blob reference is required.'];
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return false;
+    }
+    return true;
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
     setFieldErrors({});
     setAccepted(null);
+
+    if (!validate()) return;
+
+    setSubmitting(true);
 
     try {
       let result: JobAcceptedResponse;
@@ -120,7 +169,7 @@ export function OperationForm({ operationType }: OperationFormProps) {
       <CardHeader
         header={<Text weight="semibold" size={500}>{titles[operationType]}</Text>}
         description={
-          <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+          <Text size={200} className={styles.descriptionText}>
             Submit a {operationType} file operation job
           </Text>
         }
@@ -205,22 +254,24 @@ export function OperationForm({ operationType }: OperationFormProps) {
         {accepted && (
           <div className={styles.acceptedCard}>
             <Text weight="semibold">Job Accepted</Text>
-            <Text size={200} style={{ display: 'block', fontFamily: tokens.fontFamilyMonospace }}>
+            <Text size={200} className={styles.jobIdText}>
               Job ID: {accepted.jobId}
             </Text>
-            <Text size={200} style={{ display: 'block', color: tokens.colorNeutralForeground3 }}>
+            <Text size={200} className={styles.statusUrlText}>
               Status URL: {accepted.statusUrl}
             </Text>
           </div>
         )}
 
-        {polling.status && (
-          <JobStatusCard
-            status={polling.status}
-            isPolling={polling.isPolling}
-            attempts={polling.attempts}
-          />
-        )}
+        <div aria-live="polite">
+          {polling.status && (
+            <JobStatusCard
+              status={polling.status}
+              isPolling={polling.isPolling}
+              attempts={polling.attempts}
+            />
+          )}
+        </div>
 
         {polling.error && (
           <MessageBar intent="error">

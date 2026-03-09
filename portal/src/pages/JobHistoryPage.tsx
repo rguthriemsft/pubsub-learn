@@ -10,7 +10,10 @@ import { Breadcrumb } from '../components/Breadcrumb';
 
 const useStyles = makeStyles({
   container: {
-    ...shorthands.padding('24px'),
+    ...shorthands.padding(tokens.spacingHorizontalXXL),
+  },
+  heading: {
+    marginBottom: tokens.spacingVerticalL,
   },
   placeholder: {
     display: 'flex',
@@ -19,6 +22,9 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     ...shorthands.padding('48px'),
     color: tokens.colorNeutralForeground3,
+  },
+  placeholderSubtext: {
+    marginTop: tokens.spacingVerticalS,
   },
 });
 
@@ -29,7 +35,7 @@ export function JobHistoryPage() {
     <>
       <Breadcrumb segments={['Job History']} />
       <div className={styles.container}>
-        <Text size={600} weight="semibold" block style={{ marginBottom: '16px' }}>
+        <Text size={600} weight="semibold" block className={styles.heading}>
           Job History
         </Text>
         <MessageBar intent="info">
@@ -41,7 +47,7 @@ export function JobHistoryPage() {
         </MessageBar>
         <div className={styles.placeholder}>
           <Text size={400}>No job history available yet.</Text>
-          <Text size={200} style={{ marginTop: '8px' }}>
+          <Text size={200} className={styles.placeholderSubtext}>
             Submit file operations from the sidebar to see jobs tracked here.
           </Text>
         </div>

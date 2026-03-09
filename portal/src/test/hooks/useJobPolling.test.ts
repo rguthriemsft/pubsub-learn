@@ -42,9 +42,10 @@ describe('useJobPolling', () => {
   it('polls the API and updates state on Completed', async () => {
     const completedStatus: JobStatusResponse = {
       jobId: 'job-123',
-      operationType: 'Move',
+      jobType: 'Move',
       state: 'Completed',
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     mockGetJobStatus.mockResolvedValueOnce(completedStatus);
 
@@ -63,10 +64,11 @@ describe('useJobPolling', () => {
   it('stops polling when job reaches Failed state', async () => {
     const failedStatus: JobStatusResponse = {
       jobId: 'job-456',
-      operationType: 'Delete',
+      jobType: 'Delete',
       state: 'Failed',
       createdAt: new Date().toISOString(),
-      error: 'File not found',
+      updatedAt: new Date().toISOString(),
+      error: { message: 'File not found' },
     };
     mockGetJobStatus.mockResolvedValueOnce(failedStatus);
 
@@ -106,9 +108,10 @@ describe('useJobPolling', () => {
   it('cleans up timer on unmount', async () => {
     mockGetJobStatus.mockResolvedValue({
       jobId: 'job-unmount',
-      operationType: 'Move',
+      jobType: 'Move',
       state: 'Processing',
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     });
 
     const { result, unmount } = renderHook(() =>

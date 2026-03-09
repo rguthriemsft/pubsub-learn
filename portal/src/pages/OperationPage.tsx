@@ -4,10 +4,14 @@ import { OperationForm } from '../components/OperationForm';
 
 const useStyles = makeStyles({
   container: {
-    ...shorthands.padding('24px'),
+    ...shorthands.padding(tokens.spacingHorizontalXXL),
   },
   title: {
-    marginBottom: '16px',
+    marginBottom: tokens.spacingVerticalL,
+  },
+  subtitle: {
+    color: tokens.colorNeutralForeground3,
+    marginBottom: tokens.spacingVerticalL,
   },
 });
 
@@ -32,11 +36,7 @@ export function OperationPage({ operationType }: OperationPageProps) {
         <Text size={600} weight="semibold" block className={styles.title}>
           {titles[operationType]}
         </Text>
-        <Text
-          size={300}
-          block
-          style={{ color: tokens.colorNeutralForeground3, marginBottom: '16px' }}
-        >
+        <Text size={300} block className={styles.subtitle}>
           Submit a {operationType} operation. The job will be processed asynchronously.
         </Text>
         <OperationForm operationType={operationType} />

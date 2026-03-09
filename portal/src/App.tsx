@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, tokens } from '@fluentui/react-components';
 import { Header } from './components/Header';
 import { Sidebar, type NavPage } from './components/Sidebar';
 import { Breadcrumb } from './components/Breadcrumb';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './pages/HomePage';
 import { OperationPage } from './pages/OperationPage';
 import { JobHistoryPage } from './pages/JobHistoryPage';
@@ -22,7 +23,7 @@ const useStyles = makeStyles({
   main: {
     flexGrow: 1,
     overflow: 'auto',
-    backgroundColor: '#faf9f8',
+    backgroundColor: tokens.colorNeutralBackground2,
   },
 });
 
@@ -57,7 +58,9 @@ function App() {
       <Header />
       <div className={styles.body}>
         <Sidebar activePage={activePage} onNavigate={setActivePage} />
-        <main className={styles.main}>{renderPage()}</main>
+        <main className={styles.main}>
+          <ErrorBoundary>{renderPage()}</ErrorBoundary>
+        </main>
       </div>
     </div>
   );

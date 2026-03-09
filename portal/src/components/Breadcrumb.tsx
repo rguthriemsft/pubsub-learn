@@ -1,26 +1,17 @@
-import { makeStyles, tokens, shorthands, Text } from '@fluentui/react-components';
-import { ChevronRight12Regular } from '@fluentui/react-icons';
+import {
+  Breadcrumb as FluentBreadcrumb,
+  BreadcrumbItem,
+  BreadcrumbButton,
+  BreadcrumbDivider,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components';
 
 const useStyles = makeStyles({
   breadcrumb: {
-    display: 'flex',
-    alignItems: 'center',
-    ...shorthands.gap('6px'),
-    ...shorthands.padding('12px', '24px'),
+    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}`,
     backgroundColor: tokens.colorNeutralBackground2,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  segment: {
-    color: tokens.colorNeutralForeground2,
-    fontSize: tokens.fontSizeBase200,
-  },
-  current: {
-    color: tokens.colorNeutralForeground1,
-    fontWeight: tokens.fontWeightSemibold,
-    fontSize: tokens.fontSizeBase200,
-  },
-  separator: {
-    color: tokens.colorNeutralForeground4,
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
   },
 });
 
@@ -33,15 +24,19 @@ export function Breadcrumb({ segments }: BreadcrumbProps) {
 
   return (
     <div className={styles.breadcrumb}>
-      <Text className={styles.segment}>Home</Text>
-      {segments.map((segment, i) => (
-        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <ChevronRight12Regular className={styles.separator} />
-          <Text className={i === segments.length - 1 ? styles.current : styles.segment}>
-            {segment}
-          </Text>
-        </span>
-      ))}
+      <FluentBreadcrumb aria-label="Breadcrumb navigation" size="small">
+        <BreadcrumbItem>
+          <BreadcrumbButton current={segments.length === 0}>Home</BreadcrumbButton>
+        </BreadcrumbItem>
+        {segments.map((segment, i) => (
+          <BreadcrumbItem key={i}>
+            <BreadcrumbDivider />
+            <BreadcrumbButton current={i === segments.length - 1}>
+              {segment}
+            </BreadcrumbButton>
+          </BreadcrumbItem>
+        ))}
+      </FluentBreadcrumb>
     </div>
   );
 }

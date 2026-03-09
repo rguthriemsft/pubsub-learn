@@ -36,7 +36,7 @@ describe('apiClient', () => {
     };
     vi.mocked(fetch).mockResolvedValueOnce(mockResponse as Response);
 
-    const result = await apiClient.deleteFile({ sourcePath: '/x/y.txt' });
+    const result = await apiClient.deleteFile({ path: '/x/y.txt' });
     expect(result.jobId).toBe('del-456');
   });
 

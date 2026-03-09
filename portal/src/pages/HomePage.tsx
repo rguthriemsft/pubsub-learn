@@ -12,17 +12,18 @@ import {
   ArrowUpload24Regular,
   Delete24Regular,
 } from '@fluentui/react-icons';
+import type { KeyboardEvent } from 'react';
 import type { NavPage } from '../components/Sidebar';
 
 const useStyles = makeStyles({
   container: {
-    ...shorthands.padding('24px'),
+    ...shorthands.padding(tokens.spacingHorizontalXXL),
   },
   grid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-    ...shorthands.gap('16px'),
-    marginTop: '16px',
+    ...shorthands.gap(tokens.spacingHorizontalL),
+    marginTop: tokens.spacingVerticalL,
   },
   card: {
     cursor: 'pointer',
@@ -35,7 +36,12 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
   },
   hero: {
-    marginBottom: '24px',
+    marginBottom: tokens.spacingVerticalXXL,
+  },
+  heroDescription: {
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    marginTop: tokens.spacingVerticalXS,
   },
 });
 
@@ -73,13 +79,20 @@ const operations = [
 export function HomePage({ onNavigate }: HomePageProps) {
   const styles = useStyles();
 
+  const handleCardKeyDown = (e: KeyboardEvent, page: NavPage) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onNavigate(page);
+    }
+  };
+
   return (
     <div className={styles.container}>
       <div className={styles.hero}>
         <Text size={700} weight="semibold" block>
           File Operations
         </Text>
-        <Text className={styles.description} block style={{ marginTop: '4px' }}>
+        <Text className={styles.heroDescription} block>
           Submit asynchronous file operations and track their progress in real time.
         </Text>
       </div>
@@ -93,6 +106,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
             key={op.id}
             className={styles.card}
             onClick={() => onNavigate(op.id)}
+            onKeyDown={(e) => handleCardKeyDown(e, op.id)}
+            role="button"
+            tabIndex={0}
           >
             <CardHeader
               image={op.icon}

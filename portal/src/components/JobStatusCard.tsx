@@ -19,13 +19,13 @@ import type { JobStatusResponse } from '../types/api';
 
 const useStyles = makeStyles({
   card: {
-    ...shorthands.margin('8px', '0'),
+    ...shorthands.margin(tokens.spacingVerticalS, '0'),
   },
   content: {
     display: 'flex',
     flexDirection: 'column',
-    ...shorthands.gap('8px'),
-    ...shorthands.padding('12px'),
+    ...shorthands.gap(tokens.spacingVerticalS),
+    ...shorthands.padding(tokens.spacingHorizontalM),
   },
   row: {
     display: 'flex',
@@ -42,35 +42,48 @@ const useStyles = makeStyles({
   },
   errorDetail: {
     backgroundColor: tokens.colorPaletteRedBackground1,
-    ...shorthands.padding('8px', '12px'),
-    ...shorthands.borderRadius('4px'),
+    ...shorthands.padding(tokens.spacingVerticalS, tokens.spacingHorizontalM),
+    ...shorthands.borderRadius(tokens.borderRadiusMedium),
     color: tokens.colorPaletteRedForeground1,
     fontSize: tokens.fontSizeBase200,
   },
   resultDetail: {
     backgroundColor: tokens.colorPaletteGreenBackground1,
-    ...shorthands.padding('8px', '12px'),
-    ...shorthands.borderRadius('4px'),
+    ...shorthands.padding(tokens.spacingVerticalS, tokens.spacingHorizontalM),
+    ...shorthands.borderRadius(tokens.borderRadiusMedium),
     color: tokens.colorPaletteGreenForeground1,
     fontSize: tokens.fontSizeBase200,
   },
   polling: {
     display: 'flex',
     alignItems: 'center',
-    ...shorthands.gap('8px'),
+    ...shorthands.gap(tokens.spacingHorizontalS),
+  },
+  iconCompleted: {
+    color: tokens.colorPaletteGreenForeground1,
+  },
+  iconFailed: {
+    color: tokens.colorPaletteRedForeground1,
+  },
+  iconProcessing: {
+    color: tokens.colorBrandForeground1,
+  },
+  iconDefault: {
+    color: tokens.colorNeutralForeground3,
   },
 });
 
 function StateIcon({ state }: { state: string }) {
+  const styles = useStyles();
   switch (state) {
     case 'Completed':
-      return <CheckmarkCircle24Filled style={{ color: '#107c10' }} />;
+      return <CheckmarkCircle24Filled className={styles.iconCompleted} />;
     case 'Failed':
-      return <DismissCircle24Filled style={{ color: '#d13438' }} />;
+      return <DismissCircle24Filled className={styles.iconFailed} />;
     case 'Processing':
-      return <ArrowSync24Regular style={{ color: '#0078d4' }} />;
+      return <ArrowSync24Regular className={styles.iconProcessing} />;
     default:
-      return <Clock24Regular style={{ color: '#797775' }} />;
+      return <Clock24Regular className={styles.iconDefault} />;
   }
 }
 
@@ -81,9 +94,9 @@ function stateBadgeColor(state: string) {
     case 'Failed':
       return 'danger' as const;
     case 'Processing':
-      return 'informative' as const;
-    default:
       return 'warning' as const;
+    default:
+      return 'informative' as const;
   }
 }
 
@@ -107,7 +120,7 @@ export function JobStatusCard({ status, isPolling, attempts }: JobStatusCardProp
         }
         description={<Badge color={stateBadgeColor(status.state)}>{status.state}</Badge>}
       />
-      <div className={styles.content}>
+      <div className={styles.content} aria-live="polite">
         {(status.state === 'Submitted' || status.state === 'Processing') && (
           <ProgressBar />
         )}

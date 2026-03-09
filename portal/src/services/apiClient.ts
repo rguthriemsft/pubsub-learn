@@ -34,7 +34,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
 
   if (!response.ok) {
-    const details = (await response.json()) as ProblemDetails;
+    let details: ProblemDetails;
+    try {
+      details = (await response.json()) as ProblemDetails;
+    } catch {
+      details = {
+        type: 'about:blank',
+        title: response.statusText || 'Request failed',
+        status: response.status,
+      };
+    }
     throw new ApiError(response.status, details);
   }
 
