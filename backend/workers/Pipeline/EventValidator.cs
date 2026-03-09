@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Azure.Messaging.EventGrid;
+using PortalJobSystem.Workers.Models;
 
 namespace PortalJobSystem.Workers.Pipeline;
 
@@ -9,9 +10,6 @@ namespace PortalJobSystem.Workers.Pipeline;
 /// </summary>
 public sealed class EventValidator
 {
-    private const string ExpectedEventType = "PortalJobSystem.Jobs.JobCreated";
-    private const string ExpectedDataVersion = "1.0";
-
     private static readonly HashSet<string> ValidJobTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "move", "create", "upload", "delete"
@@ -26,16 +24,16 @@ public sealed class EventValidator
     {
         ArgumentNullException.ThrowIfNull(eventGridEvent);
 
-        if (!string.Equals(eventGridEvent.EventType, ExpectedEventType, StringComparison.Ordinal))
+        if (!string.Equals(eventGridEvent.EventType, EventTypes.JobCreated, StringComparison.Ordinal))
         {
             return EventValidationResult.Failure(
-                $"Unexpected eventType '{eventGridEvent.EventType}', expected '{ExpectedEventType}'");
+                $"Unexpected eventType '{eventGridEvent.EventType}', expected '{EventTypes.JobCreated}'");
         }
 
-        if (!string.Equals(eventGridEvent.DataVersion, ExpectedDataVersion, StringComparison.Ordinal))
+        if (!string.Equals(eventGridEvent.DataVersion, EventTypes.DataVersion, StringComparison.Ordinal))
         {
             return EventValidationResult.Failure(
-                $"Unexpected dataVersion '{eventGridEvent.DataVersion}', expected '{ExpectedDataVersion}'");
+                $"Unexpected dataVersion '{eventGridEvent.DataVersion}', expected '{EventTypes.DataVersion}'");
         }
 
         JsonElement data;

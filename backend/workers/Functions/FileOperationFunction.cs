@@ -7,6 +7,7 @@ using Polly;
 using PortalJobSystem.JobsService;
 using PortalJobSystem.JobsService.Exceptions;
 using PortalJobSystem.JobsService.Models;
+using PortalJobSystem.Workers.Diagnostics;
 using PortalJobSystem.Workers.Models;
 using PortalJobSystem.Workers.Pipeline;
 using PortalJobSystem.Workers.Services;
@@ -56,6 +57,7 @@ public sealed class FileOperationFunction
         [EventGridTrigger] EventGridEvent eventGridEvent,
         CancellationToken cancellationToken)
     {
+        using var activity = WorkerActivitySource.Source.StartActivity("ProcessJobEvent");
         var stopwatch = Stopwatch.StartNew();
 
         // Step 2: Validate event envelope and data payload
@@ -63,6 +65,7 @@ public sealed class FileOperationFunction
         if (!validation.IsValid)
         {
             _logger.LogWarning("Invalid event received: {ValidationError}", validation.Error);
+            activity?.SetStatus(ActivityStatusCode.Error, validation.Error);
             return;
         }
 
@@ -70,6 +73,10 @@ public sealed class FileOperationFunction
         var jobType = validation.JobType;
         var correlationId = validation.CorrelationId;
         var parameters = validation.Parameters;
+
+        activity?.SetTag("job.id", jobId.ToString());
+        activity?.SetTag("job.type", jobType);
+        activity?.SetTag("job.correlationId", correlationId.ToString());
 
         // Set correlation ID logging scope for all subsequent log entries
         using (_logger.BeginScope(new Dictionary<string, object>
@@ -85,6 +92,7 @@ public sealed class FileOperationFunction
             try
             {
                 await ProcessJobAsync(jobId, jobType, correlationId, parameters, stopwatch, cancellationToken);
+                activity?.SetStatus(ActivityStatusCode.Ok);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -93,6 +101,8 @@ public sealed class FileOperationFunction
                 _logger.LogError(ex,
                     "Unhandled exception processing job {JobId}: {ExceptionMessage}",
                     jobId, ex.Message);
+
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
 
                 await TryTransitionToFailedAsync(jobId, new OperationError(
                     ErrorCodes.UnknownError,
@@ -203,6 +213,7 @@ public sealed class FileOperationFunction
         OperationResult result;
         try
         {
+            using var executeActivity = WorkerActivitySource.Source.StartActivity($"Execute.{jobType}");
             result = await handler.ExecuteAsync(jobId, parameters, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -316,8 +327,8 @@ public sealed class FileOperationFunction
         {
             var startedEvent = new EventGridEvent(
                 $"/jobs/{jobId}",
-                "PortalJobSystem.Jobs.JobStarted",
-                "1.0",
+                EventTypes.JobStarted,
+                EventTypes.DataVersion,
                 BinaryData.FromObjectAsJson(new
                 {
                     jobId = jobId.ToString(),
@@ -333,7 +344,7 @@ public sealed class FileOperationFunction
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish {EventType} for job {JobId}",
-                "JobStarted", jobId);
+                EventTypes.JobStarted, jobId);
         }
     }
 
@@ -352,8 +363,8 @@ public sealed class FileOperationFunction
         {
             var completedEvent = new EventGridEvent(
                 $"/jobs/{jobId}",
-                "PortalJobSystem.Jobs.JobCompleted",
-                "1.0",
+                EventTypes.JobCompleted,
+                EventTypes.DataVersion,
                 BinaryData.FromObjectAsJson(new
                 {
                     jobId = jobId.ToString(),
@@ -371,7 +382,7 @@ public sealed class FileOperationFunction
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish {EventType} for job {JobId}",
-                "JobCompleted", jobId);
+                EventTypes.JobCompleted, jobId);
         }
     }
 
@@ -391,8 +402,8 @@ public sealed class FileOperationFunction
         {
             var failedEvent = new EventGridEvent(
                 $"/jobs/{jobId}",
-                "PortalJobSystem.Jobs.JobFailed",
-                "1.0",
+                EventTypes.JobFailed,
+                EventTypes.DataVersion,
                 BinaryData.FromObjectAsJson(new
                 {
                     jobId = jobId.ToString(),
@@ -414,7 +425,7 @@ public sealed class FileOperationFunction
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish {EventType} for job {JobId}",
-                "JobFailed", jobId);
+                EventTypes.JobFailed, jobId);
         }
     }
 }
