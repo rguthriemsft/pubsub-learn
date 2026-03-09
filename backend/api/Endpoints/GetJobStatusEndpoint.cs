@@ -16,6 +16,12 @@ public sealed class GetJobStatusEndpoint : Endpoint<JobStatusRequest, JobStatusR
 {
     private const string CacheControlTerminal = "max-age=3600, immutable";
     private const string CacheControlNonTerminal = "no-cache";
+    private const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
+    private const string NotFoundTitle = "Job Not Found";
+    private const int NotFoundStatus = 404;
+    private const string BadRequestType = "https://tools.ietf.org/html/rfc9110#section-15.5.1";
+    private const string BadRequestTitle = "Invalid Job ID";
+    private const int BadRequestStatus = 400;
 
     private readonly IJobsService _jobsService;
     private readonly ILogger<GetJobStatusEndpoint> _logger;
@@ -49,7 +55,12 @@ public sealed class GetJobStatusEndpoint : Endpoint<JobStatusRequest, JobStatusR
     public override async Task HandleAsync(JobStatusRequest req, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        var jobId = Guid.Parse(req.Id);
+
+        if (!Guid.TryParse(req.Id, out var jobId))
+        {
+            await SendProblemDetailsAsync(BadRequestType, BadRequestTitle, BadRequestStatus, ct);
+            return;
+        }
 
         JobRecord? job;
         try
@@ -68,14 +79,7 @@ public sealed class GetJobStatusEndpoint : Endpoint<JobStatusRequest, JobStatusR
                 "GET /api/jobs/{JobId}/status — not found, Duration={Duration}ms",
                 jobId, stopwatch.ElapsedMilliseconds);
 
-            HttpContext.Response.StatusCode = 404;
-            HttpContext.Response.ContentType = "application/json";
-            await HttpContext.Response.WriteAsJsonAsync(new
-            {
-                type = "https://tools.ietf.org/html/rfc9110#section-15.5.5",
-                title = "Job Not Found",
-                status = 404
-            }, ct);
+            await SendProblemDetailsAsync(NotFoundType, NotFoundTitle, NotFoundStatus, ct);
             return;
         }
 
@@ -90,6 +94,18 @@ public sealed class GetJobStatusEndpoint : Endpoint<JobStatusRequest, JobStatusR
             jobId, job.State, stopwatch.ElapsedMilliseconds);
 
         await HttpContext.Response.SendAsync(response, 200, cancellation: ct);
+    }
+
+    private async Task SendProblemDetailsAsync(string type, string title, int status, CancellationToken ct)
+    {
+        HttpContext.Response.StatusCode = status;
+        HttpContext.Response.ContentType = "application/problem+json";
+        await HttpContext.Response.WriteAsJsonAsync(new
+        {
+            type,
+            title,
+            status
+        }, options: null, contentType: "application/problem+json", cancellationToken: ct);
     }
 
     private static bool IsTerminalState(JobState state) =>

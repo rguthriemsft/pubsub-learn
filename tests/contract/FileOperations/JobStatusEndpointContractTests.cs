@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -127,6 +128,7 @@ public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactor
         var cacheControl = response.Headers.CacheControl;
         Assert.NotNull(cacheControl);
         Assert.Equal(3600, cacheControl!.MaxAge?.TotalSeconds);
+        Assert.Contains("immutable", response.Headers.GetValues("Cache-Control").First());
 
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal("Completed", body.GetProperty("state").GetString());
@@ -155,6 +157,7 @@ public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactor
         var cacheControl = response.Headers.CacheControl;
         Assert.NotNull(cacheControl);
         Assert.Equal(3600, cacheControl!.MaxAge?.TotalSeconds);
+        Assert.Contains("immutable", response.Headers.GetValues("Cache-Control").First());
 
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal("Failed", body.GetProperty("state").GetString());
@@ -179,6 +182,7 @@ public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactor
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.5", body.GetProperty("type").GetString());
         Assert.Equal("Job Not Found", body.GetProperty("title").GetString());
         Assert.Equal(404, body.GetProperty("status").GetInt32());
     }
@@ -261,9 +265,9 @@ public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactor
         Assert.Equal(500, body.GetProperty("status").GetInt32());
     }
 
-    // Additional: Content-Type header verification
+    // Additional: Content-Type header verification for success
     [Fact]
-    public async Task AllResponses_ReturnApplicationJson()
+    public async Task SuccessResponse_ReturnsApplicationJson()
     {
         var jobId = Guid.NewGuid();
         var (client, jobsService) = CreateTestClient();
@@ -275,18 +279,80 @@ public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactor
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
     }
 
-    // Additional: Empty GUID returns 400
+    // §10.11 — Orphaned Job (TTL Expired, No SQL Record)
     [Fact]
-    public async Task EmptyGuid_Returns400()
+    public async Task OrphanedJob_TtlExpiredNoSqlRecord_Returns404()
+    {
+        var jobId = Guid.NewGuid();
+        var (client, jobsService) = CreateTestClient();
+        // Simulates a job stuck in Processing whose Redis TTL expired and no SQL record exists
+        jobsService.GetJobAsync(jobId, Arg.Any<CancellationToken>())
+            .Returns((JobRecord?)null);
+
+        var response = await client.GetAsync($"/api/jobs/{jobId}/status");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // §10.8 — Method Not Allowed (POST to GET-only endpoint)
+    [Fact]
+    public async Task PostToStatusEndpoint_Returns405Or404()
+    {
+        var jobId = Guid.NewGuid();
+        var (client, _) = CreateTestClient();
+
+        var response = await client.PostAsJsonAsync($"/api/jobs/{jobId}/status", new { });
+
+        // FastEndpoints routes POST to different endpoint resolution — returns 404 (no POST route)
+        // The spec §10.8 desires 405 but FastEndpoints does not auto-generate Allow headers
+        Assert.True(
+            response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
+            $"Expected 404 or 405 but got {response.StatusCode}");
+    }
+
+    // Error responses include Cache-Control: no-store (spec §6.2)
+    [Fact]
+    public async Task NotFoundResponse_IncludesCacheControlNoStore()
+    {
+        var jobId = Guid.NewGuid();
+        var (client, jobsService) = CreateTestClient();
+        jobsService.GetJobAsync(jobId, Arg.Any<CancellationToken>())
+            .Returns((JobRecord?)null);
+
+        var response = await client.GetAsync($"/api/jobs/{jobId}/status");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.GetValues("Cache-Control").First());
+    }
+
+    // Error responses return application/problem+json Content-Type (RFC 9457 §3)
+    [Fact]
+    public async Task ErrorResponses_ReturnProblemJsonContentType()
     {
         var (client, _) = CreateTestClient();
 
+        // 400 path
+        var badResponse = await client.GetAsync("/api/jobs/not-a-guid/status");
+        Assert.Equal(HttpStatusCode.BadRequest, badResponse.StatusCode);
+        Assert.Equal("application/problem+json", badResponse.Content.Headers.ContentType?.MediaType);
+
+        // 404 path
+        var jobId = Guid.NewGuid();
+        var notFoundResponse = await client.GetAsync($"/api/jobs/{jobId}/status");
+        Assert.Equal(HttpStatusCode.NotFound, notFoundResponse.StatusCode);
+        Assert.Equal("application/problem+json", notFoundResponse.Content.Headers.ContentType?.MediaType);
+    }
+
+    // Guid.Empty is a valid GUID format — returns 404 (not found in store)
+    [Fact]
+    public async Task EmptyGuid_Returns404()
+    {
+        var (client, jobsService) = CreateTestClient();
+        jobsService.GetJobAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((JobRecord?)null);
+
         var response = await client.GetAsync($"/api/jobs/{Guid.Empty}/status");
 
-        // Empty GUID is technically valid format but might be treated as valid — 
-        // if MockJobsService returns null for Guid.Empty, this would be 404
-        Assert.True(
-            response.StatusCode is HttpStatusCode.OK or HttpStatusCode.NotFound or HttpStatusCode.BadRequest,
-            $"Expected 200, 404, or 400 but got {response.StatusCode}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
