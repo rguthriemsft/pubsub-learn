@@ -171,12 +171,18 @@ contracts.
 | Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
 | Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
 | Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
+|                  | Local dev: SQL Server container      | Aspire-managed, parity with Azure |
 | Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage and staging  |
 |                  |                                     | container for upload operations   |
+| Observability    | OpenTelemetry (OTLP)                | Traces, metrics, logs to Aspire   |
+|                  |                                     | Dashboard (local) / Azure Monitor |
+|                  |                                     | (production)                      |
 | Infrastructure   | Bicep                               | Declarative Azure IaC             |
 | Language         | C# / .NET 10                        | Long-term support runtime         |
 | Dev Tooling      | VS Code, GitHub Copilot             | AI-assisted development           |
-| Methodology      | GitHub Spec Kit                     | Spec-driven workflow              |
+| Dev Orchestration| .NET Aspire                         | Local dev, service discovery,     |
+|                  |                                     | OpenTelemetry dashboard           |
+| Methodology      | GitHub Spec Kit + Squad             | Spec-driven multi-agent workflow  |
 
 ## 6. Component Boundaries
 
@@ -275,8 +281,15 @@ Operation handlers MUST NOT execute the file operation directly.
 
 ### 7.1. Observability
 
+- All components MUST use OpenTelemetry for structured logging, distributed
+  tracing, and metrics collection. The .NET Aspire ServiceDefaults project
+  configures OpenTelemetry with OTLP export, making telemetry visible in
+  the Aspire Dashboard during local development and routable to Azure
+  Monitor / Application Insights in production.
 - All Azure Functions MUST emit structured log entries via `ILogger`
-  with semantic message templates.
+  with semantic message templates. OpenTelemetry captures these
+  automatically when `AddOpenTelemetry()` is configured on the logging
+  pipeline.
 - All operations MUST propagate a correlation ID across API calls,
   events, and database writes. The correlation ID defaults to the
   job ID (GUID). Callers MAY supply an external correlation ID via
@@ -290,6 +303,11 @@ Operation handlers MUST NOT execute the file operation directly.
 - Errors MUST be logged with sufficient context for diagnosis,
   including: correlation ID, job ID, job type, job state, error
   code or exception type, and component name.
+- Local development: Aspire Dashboard provides real-time trace
+  visualization, log aggregation, and metrics. No additional setup
+  required — `AddServiceDefaults()` configures everything.
+- Production: OTLP exporter sends telemetry to Azure Monitor.
+  Connection string configured via `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 ### 7.2. Error Handling
 

@@ -160,16 +160,25 @@ retries safely. This requires:
 
 ### 6.4. Observability
 
-6.4.1. All Azure Functions MUST emit structured log entries using
+6.4.1. All components MUST use OpenTelemetry for logging, tracing, and
+metrics. The Aspire ServiceDefaults project provides the standard
+configuration via `AddServiceDefaults()`. All new projects MUST call
+this method during host setup.
+
+6.4.2. All Azure Functions MUST emit structured log entries using
 `ILogger` with semantic message templates.
 
-6.4.2. All cross-service operations MUST propagate correlation
+6.4.3. All cross-service operations MUST propagate correlation
 identifiers.
 
-6.4.3. Key business operations MUST record duration metrics.
+6.4.4. Key business operations MUST record duration metrics.
 
-6.4.4. Error conditions MUST be logged with sufficient context for
+6.4.5. Error conditions MUST be logged with sufficient context for
 diagnosis without access to the runtime environment.
+
+6.4.6. Local development MUST use the Aspire Dashboard for trace
+visualization, log aggregation, and metrics. Production deployments
+MUST export telemetry to Azure Monitor via OTLP.
 
 ### 6.5. Code Standards
 
@@ -199,6 +208,23 @@ exceeded without documented justification:
 7.3. Always-on services (e.g., Premium Functions, Standard Redis) MUST
 NOT be provisioned unless the infrastructure specification documents
 the workload characteristics that require them.
+
+### 7.6. Local Development Parity
+
+7.6.1. Local development MUST use containerized equivalents of Azure
+services managed by .NET Aspire. The Aspire AppHost is the single
+entry point for local development and orchestrates all dependencies.
+
+7.6.2. Local service substitutions:
+
+| Azure Service       | Local Container                      |
+| ------------------- | ------------------------------------ |
+| Azure Cache for Redis | Redis container (Aspire-managed)   |
+| Azure SQL Database  | SQL Server container (Aspire-managed)|
+
+7.6.3. Connection strings for containerized services are injected by
+Aspire via `WithReference()`. Application code MUST NOT contain
+environment-specific connection strings.
 
 7.4. All Bicep templates MUST include comments referencing the
 infrastructure specification section that authorizes each resource and

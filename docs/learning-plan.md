@@ -124,6 +124,8 @@ Portal (polling)
 | Worker      | Azure Functions (EventGrid / Durable) |
 | Cache       | Azure Cache for Redis (Basic C0)      |
 | Database    | Azure SQL Database (Serverless)       |
+|             | Local dev: SQL Server container (Aspire-managed) |
+| Observability | OpenTelemetry → Aspire Dashboard (local) / Azure Monitor (prod) |
 | Infra       | Bicep                                 |
 | Language    | C# / .NET 10                          |
 | Dev Tooling | VS Code + GitHub Copilot              |
