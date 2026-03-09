@@ -129,6 +129,19 @@ Full schema: `specs/events/job-created.md`
 4. Delete source
 5. Record `destinationPath` and `bytesProcessed` in result
 
+**Partial failure (copy succeeds, delete fails)**: If step 4 fails after
+step 3 succeeds, the file exists at both locations. The worker MUST:
+- Log the partial failure at `Error` level with both paths
+- Transition to `Failed` with error code `PARTIAL_MOVE_FAILURE`
+- Include both `sourcePath` and `destinationPath` in the error details
+- The duplicate file at the destination is NOT cleaned up automatically
+  (cleanup requires human intervention to avoid data loss)
+
+> **Note**: This is a known limitation of non-atomic blob operations.
+> For the learning project, operations are simulated (ADR-003), so
+> partial failure handling is implemented as structured error reporting
+> rather than actual blob cleanup.
+
 **Result payload** (for `JobCompleted`):
 
 ```json
@@ -180,7 +193,27 @@ Full schema: `specs/events/job-created.md`
 1. Verify staging blob exists at `blobReference` → `FILE_NOT_FOUND` if absent
 2. Verify destination blob does not exist → `PATH_CONFLICT` if present
 3. Copy staging blob to destination path
-4. Record `destinationPath` and `bytesUploaded` in result
+4. Delete staging blob (cleanup after successful copy)
+5. Record `destinationPath` and `bytesUploaded` in result
+
+**`blobReference` validation**: The `blobReference` MUST be a relative
+path within the designated staging container. It MUST NOT contain `..`
+path segments or absolute URIs. The Storage SDK client MUST be scoped
+to the staging container only.
+
+**Staging blob lifecycle**:
+- **Success**: Worker deletes the staging blob after successful copy (step 4).
+  If the staging blob delete fails, log at `Warning` level but report the
+  job as `Completed` (the primary operation succeeded).
+- **Failure**: If the copy fails, the staging blob is NOT deleted. Orphaned
+  staging blobs are cleaned up by a storage lifecycle policy (TTL-based,
+  defined in infrastructure specification).
+- **Orphan case**: If the API creates a staging blob but the `JobCreated`
+  event is never delivered, the same lifecycle policy handles cleanup.
+
+> **Note**: For the learning project, operations are simulated (ADR-003).
+> Staging blob lifecycle is documented for completeness but not
+> exercised in the current implementation.
 
 **Result payload**:
 
@@ -280,13 +313,16 @@ Select the operation handler based on `data.jobType`. If the `jobType` is unreco
 **Step 7 — Execute File Operation**
 Invoke the operation handler (§5). The handler interacts with Azure Storage and returns a result object or throws an exception mapped to a standard error code.
 
-**Step 8 — Persist Result**
-On success: write the operation result to Azure SQL via `IJobsService.UpdateStateAsync()` with `stateData` containing the result payload.
+**Steps 8+9 — Persist Result and Transition to Completed**
+These are a single call: `IJobsService.UpdateStateAsync(jobId, JobState.Completed, resultData)`.
+The Jobs Service atomically updates the Redis state to `Completed` and stores `resultData`
+(which contains the operation result) in the Redis hash's `stateData` field. SQL persistence
+of completed results is handled by the Jobs Service internally when the job reaches a terminal
+state. The worker MUST NOT call SQL directly.
 
-On failure during SQL write: log at `Error` level, publish `JobFailed` with code `SQL_WRITE_FAILED`.
-
-**Step 9 — Transition to Completed**
-Call `IJobsService.UpdateStateAsync(jobId, JobState.Completed, result)`.
+On failure during the UpdateStateAsync call: log at `Error` level, publish `JobFailed` with
+code `SQL_WRITE_FAILED` if the SQL portion fails, or `REDIS_WRITE_FAILED` if the Redis portion
+fails.
 
 **Step 10 — Publish JobCompleted**
 Call `IEventGridPublisher.SendEventAsync()` with a `JobCompleted` event including duration and operation-specific result.
@@ -396,6 +432,7 @@ All operation failures MUST produce a structured error object conforming to the 
 | `FILE_NOT_FOUND` | not-found | false | Source file/blob does not exist |
 | `FOLDER_NOT_FOUND` | not-found | false | Source folder/container does not exist |
 | `PATH_CONFLICT` | conflict | false | Destination already exists |
+| `PARTIAL_MOVE_FAILURE` | partial | false | Move copy succeeded but source delete failed |
 | `PERMISSION_DENIED` | permission | false | Insufficient Azure Storage permissions |
 | `INVALID_PARAMETERS` | validation | false | Parameters failed validation or unknown `jobType` |
 | `STORAGE_UNAVAILABLE` | infrastructure | true | Azure Storage unreachable after retries |
@@ -573,23 +610,19 @@ All scenarios below MUST be covered by automated tests per `constitution.md` §1
 | Scale | Auto-scale per Event Grid event volume (Consumption Plan managed) |
 | Timeout | Default (10 minutes on Consumption Plan) |
 
-### 12.2 Project Structure
+### 12.2 Project Components
 
-```
-backend/
-  PortalJobSystem.Workers/
-    Functions/
-      FileOperationFunction.cs          // Event Grid trigger entry point
-    Handlers/
-      IFileOperationHandler.cs          // Handler interface
-      MoveFileHandler.cs
-      CreateFileHandler.cs
-      UploadFileHandler.cs
-      DeleteFileHandler.cs
-    Program.cs                          // Host builder, DI registration
-    host.json                           // Function host configuration
-    local.settings.json                 // Local dev settings (git-ignored)
-```
+The workers project MUST include the following conceptual components.
+Directory structure and filenames are implementation details and are
+NOT prescribed by this specification (per constitution §2.3):
+
+- An Event Grid trigger entry point for receiving `JobCreated` events
+- An event validation component
+- An idempotency guard component
+- An operation dispatcher that routes by `jobType`
+- Individual operation handlers for each supported file operation
+- Host configuration and dependency injection setup
+- Resilience pipeline configuration (Polly)
 
 ### 12.3 Integration with .NET Aspire
 

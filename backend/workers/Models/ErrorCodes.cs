@@ -14,6 +14,9 @@ public static class ErrorCodes
     /// <summary>Destination path already exists.</summary>
     public const string PathConflict = "PATH_CONFLICT";
 
+    /// <summary>Move copy succeeded but source delete failed (file exists at both locations).</summary>
+    public const string PartialMoveFailure = "PARTIAL_MOVE_FAILURE";
+
     /// <summary>Insufficient Azure Storage permissions.</summary>
     public const string PermissionDenied = "PERMISSION_DENIED";
 

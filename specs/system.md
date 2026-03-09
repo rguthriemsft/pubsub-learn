@@ -94,6 +94,7 @@ A job progresses through exactly these states:
 ```
 Submitted → Processing → Completed
                        → Failed
+Submitted → Failed (infrastructure error before processing begins)
 ```
 
 - `Submitted`: Job created by the Jobs Service; event published.
@@ -101,7 +102,10 @@ Submitted → Processing → Completed
 - `Completed`: Worker finished successfully; result persisted.
 - `Failed`: Worker encountered an unrecoverable error.
 
-No other states are permitted without a specification amendment.
+The `Submitted → Failed` transition covers cases where infrastructure
+(Redis, SQL) is unavailable before the worker can begin processing.
+No other states or transitions are permitted without a specification
+amendment.
 
 ### Recovery
 
@@ -140,7 +144,9 @@ consumers (Worker Functions).
 
 4.3. **Idempotent Processing**: Worker Functions MUST produce the same
 observable outcome when processing the same event more than once.
-Duplicate detection MUST use the `id` as the idempotency key.
+The idempotency key is defined by the feature specification governing
+each worker (see constitution §4.5). For file workers, the `jobId`
+is the idempotency key because it maps to the domain-level job state.
 
 4.4. **Async-First**: All I/O-bound operations MUST use async/await.
 Synchronous blocking calls are prohibited in production code.

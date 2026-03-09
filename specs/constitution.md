@@ -87,7 +87,11 @@ event consumers. Producers publish; consumers subscribe independently.
 the versioning strategy defined in Section 8.3.
 
 4.5. All event consumers MUST be idempotent. Processing the same event
-more than once MUST produce the same observable outcome.
+more than once MUST produce the same observable outcome. The
+idempotency key is defined by each feature specification — it MAY be
+the Event Grid envelope `id` or a domain-specific key (e.g., `jobId`)
+depending on the deduplication semantics required. The feature
+specification MUST document which key is used and why.
 
 4.6. Event payloads MUST be self-contained. Consumers MUST NOT require
 out-of-band lookups to interpret an event's core meaning.
@@ -387,6 +391,19 @@ Constraints:
   - Conform to constitution
 ```
 
+### 11.7. Task Completion Discipline
+
+11.7.1. Squad agents MUST NOT skip, defer, or partially complete tasks
+from an approved task list without explicit human approval.
+
+11.7.2. When a task cannot be completed as specified, the agent MUST
+stop and ask the human for clarification or a scope decision. Silently
+dropping tasks is prohibited.
+
+11.7.3. If an agent determines a task is unnecessary or redundant, it
+MUST document the reasoning and request human confirmation before
+skipping it.
+
 ## 12. Governance
 
 12.1. This constitution supersedes all other engineering practices,
@@ -414,4 +431,4 @@ with this constitution.
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.1.1 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-02
+**Version**: 1.2.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-09
