@@ -5,3 +5,6 @@
 # .NET build output
 bin/
 obj/
+
+# Azure Functions local settings (contain connection strings)
+local.settings.json

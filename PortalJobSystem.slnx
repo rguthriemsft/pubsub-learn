@@ -11,6 +11,9 @@
   <Folder Name="/backend/api/">
     <Project Path="backend/api/FileOperationsApi.csproj" />
   </Folder>
+  <Folder Name="/backend/workers/">
+    <Project Path="backend/workers/PortalJobSystem.Workers.csproj" />
+  </Folder>
   <Folder Name="/shared/" />
   <Folder Name="/shared/JobsService/">
     <Project Path="shared/JobsService/PortalJobSystem.JobsService.csproj" />

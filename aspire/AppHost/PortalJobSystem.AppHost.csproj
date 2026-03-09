@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\backend\api\FileOperationsApi.csproj" />
+    <ProjectReference Include="..\..\backend\workers\PortalJobSystem.Workers.csproj" />
   </ItemGroup>
 
 </Project>
