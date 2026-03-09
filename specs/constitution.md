@@ -209,6 +209,12 @@ is the authoritative reference for component APIs and usage patterns.
 colors, spacing, and typography. Hardcoded CSS values for these
 properties are prohibited.
 
+6.6.5. The Portal UI MUST adopt the Azure Portal design system
+aesthetic: dark sidebar navigation, breadcrumb headers, data grids
+for tabular content, and neutral/cool color palettes. All visual
+styling MUST use Fluent UI theme tokens — no custom CSS overrides
+for colors, spacing, or typography.
+
 ## 7. Azure Cost Discipline
 
 7.1. All Azure services MUST use consumption-based or serverless SKUs
