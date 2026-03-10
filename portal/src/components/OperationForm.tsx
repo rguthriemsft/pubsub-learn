@@ -85,6 +85,10 @@ export function OperationForm({ operationType }: OperationFormProps) {
     resetForm();
   }, [operationType, resetForm]);
 
+  useEffect(() => {
+    return () => stopPolling();
+  }, [stopPolling]);
+
   const validate = (): boolean => {
     const errors: Record<string, string[]> = {};
 

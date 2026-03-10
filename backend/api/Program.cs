@@ -13,8 +13,19 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-            ?? ["http://localhost:5173"];
+        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        if (allowedOrigins is null || allowedOrigins.Length == 0)
+        {
+            if (builder.Environment.IsDevelopment())
+            {
+                allowedOrigins = ["http://localhost:5173"];
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "Cors:AllowedOrigins must be configured in non-development environments.");
+            }
+        }
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod();
@@ -35,11 +46,21 @@ builder.Services.SwaggerDocument(o =>
 // Jobs Service — use mock until real Redis/SQL infrastructure is connected
 builder.Services.AddScoped<IJobsService, MockJobsService>();
 
-// Event Grid publisher — use mock client for now (no real endpoint configured)
+// Event Grid publisher — fail fast in non-dev if endpoint is not configured
 builder.Services.AddSingleton<IEventGridPublisher, EventGridPublisher>(sp =>
 {
-    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"] ?? "https://localhost";
-    var key = builder.Configuration["EventGrid:TopicKey"] ?? "not-configured";
+    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"];
+    var key = builder.Configuration["EventGrid:TopicKey"];
+    if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(key))
+    {
+        if (!builder.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "EventGrid:TopicEndpoint and EventGrid:TopicKey must be configured in non-development environments.");
+        }
+        endpoint = "https://localhost";
+        key = "not-configured";
+    }
     var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
         new Uri(endpoint),
         new Azure.AzureKeyCredential(key));
@@ -56,6 +77,9 @@ var app = builder.Build();
 
 // Correlation ID middleware — extract from header or generate GUID (spec §6.2)
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+// CORS must be before exception handler so error responses include CORS headers
+app.UseCors();
 
 // Cache-Control: no-store for error responses — use OnStarting to set headers before the response is flushed
 app.Use(async (context, next) =>
@@ -105,8 +129,6 @@ app.UseExceptionHandler(errorApp =>
         }
     });
 });
-
-app.UseCors();
 
 app.UseFastEndpoints(c =>
 {

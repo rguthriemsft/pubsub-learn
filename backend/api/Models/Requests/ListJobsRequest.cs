@@ -1,3 +1,5 @@
+using FastEndpoints;
+
 namespace FileOperationsApi.Models.Requests;
 
 /// <summary>
@@ -7,11 +9,14 @@ namespace FileOperationsApi.Models.Requests;
 public sealed class ListJobsRequest
 {
     /// <summary>1-based page number. Default: 1.</summary>
+    [QueryParam]
     public int Page { get; set; } = 1;
 
     /// <summary>Number of items per page (1–100). Default: 20.</summary>
+    [QueryParam]
     public int PageSize { get; set; } = 20;
 
     /// <summary>Optional state filter: Submitted, Processing, Completed, or Failed.</summary>
+    [QueryParam]
     public string? State { get; set; }
 }

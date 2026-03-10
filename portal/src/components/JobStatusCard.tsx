@@ -150,14 +150,26 @@ export function JobStatusCard({ status, isPolling, attempts }: JobStatusCardProp
         {status.error && (
           <div className={styles.errorDetail}>
             <Text weight="semibold">Error: </Text>
-            <Text>{JSON.stringify(status.error)}</Text>
+            <Text>
+              {typeof status.error === 'string'
+                ? status.error
+                : (status.error as Record<string, unknown>)?.message
+                  ? String((status.error as Record<string, unknown>).message)
+                  : JSON.stringify(status.error, null, 2)}
+            </Text>
           </div>
         )}
 
         {status.result && (
           <div className={styles.resultDetail}>
             <Text weight="semibold">Result: </Text>
-            <Text>{JSON.stringify(status.result)}</Text>
+            <Text>
+              {typeof status.result === 'string'
+                ? status.result
+                : (status.result as Record<string, unknown>)?.message
+                  ? String((status.result as Record<string, unknown>).message)
+                  : JSON.stringify(status.result, null, 2)}
+            </Text>
           </div>
         )}
 

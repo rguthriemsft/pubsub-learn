@@ -127,13 +127,22 @@ const navItems: { id: NavPage; label: string; icon: React.ReactNode }[] = [
 
 export function Sidebar({ activePage, onNavigate }: SidebarProps) {
   const styles = useStyles();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => {
+    const saved = localStorage.getItem('sidebar-expanded');
+    return saved === null ? true : saved === 'true';
+  });
+
+  const toggleExpanded = () => {
+    const next = !expanded;
+    setExpanded(next);
+    localStorage.setItem('sidebar-expanded', String(next));
+  };
 
   return (
     <nav className={expanded ? styles.sidebarExpanded : styles.sidebar}>
       <button
         className={styles.hamburger}
-        onClick={() => setExpanded(!expanded)}
+        onClick={toggleExpanded}
         aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
       >
         ☰

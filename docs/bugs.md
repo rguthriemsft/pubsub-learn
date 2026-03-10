@@ -8,14 +8,14 @@
 
 ## Critical Bugs
 
-### BUG-001: CORS allows localhost fallback in all environments
+### ~~BUG-001: CORS allows localhost fallback in all environments ✅ FIXED
 **File**: `backend/api/Program.cs:12-21`
 **Description**: When `Cors:AllowedOrigins` config section is missing, CORS falls back to `http://localhost:5173`. In production this should be empty or deny-all.
 **Impact**: Any origin could make cross-origin requests if config is missing.
 **Fix**: Default to empty array; fail fast in non-development environments.
 **Constitution**: Violates secure-by-default principles.
 
-### BUG-002: EventGrid publisher uses hardcoded fallback credentials
+### ~~BUG-002: EventGrid publisher uses hardcoded fallback credentials ✅ FIXED
 **File**: `backend/api/Program.cs:27-35`
 **Description**: EventGrid publisher falls back to `https://localhost` endpoint and `not-configured` key when config is missing. Jobs are created but events never reach workers.
 **Impact**: Jobs stuck in "Submitted" state forever with no error indication.
@@ -171,10 +171,13 @@
 
 | Severity | Count | Fixed |
 |----------|-------|-------|
-| Critical | 3 | 1 (BUG-003) |
-| High | 4 | 0 |
-| Medium | 11 | 0 |
-| Low | 6 | 0 |
-| **Total** | **24** | **1** |
+| Critical | 3 | 3 (BUG-001, BUG-002, BUG-003) |
+| High | 4 | 4 (BUG-004, BUG-005, BUG-006, BUG-007) |
+| Medium | 11 | 9 (BUG-008, BUG-010, BUG-011, BUG-012, BUG-015, BUG-016, BUG-017, BUG-018, BUG-023) |
+| Low | 6 | 5 (BUG-019, BUG-020, BUG-021, BUG-022, BUG-024) |
+| **Total** | **24** | **22** |
 
-**Recommendation**: Fix critical + high bugs (6 remaining) as Feature 7b bug fix sprint before adding new features.
+**Remaining**:
+- BUG-009 (health checks): Deferred — requires service-specific health check implementations
+- BUG-013 (delete type mismatch): Verified not a bug — frontend and backend both use `path`
+- BUG-014 (loading skeleton): Deferred — no data fetching on HomePage currently

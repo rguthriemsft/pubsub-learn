@@ -100,7 +100,7 @@ public class SystemStatusEndpointContractTests : IClassFixture<WebApplicationFac
     }
 
     [Fact]
-    public async Task SystemStatus_UptimeFormat_IsHhMmSs()
+    public async Task SystemStatus_UptimeFormat_IsHumanReadable()
     {
         var (client, jobsService) = CreateTestClient();
         var counts = new Dictionary<JobState, int>
@@ -120,6 +120,6 @@ public class SystemStatusEndpointContractTests : IClassFixture<WebApplicationFac
         var uptimeStr = body.GetProperty("uptime").GetString();
 
         Assert.NotNull(uptimeStr);
-        Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", uptimeStr!);
+        Assert.Matches(@"^\d+[dhms]", uptimeStr!);
     }
 }

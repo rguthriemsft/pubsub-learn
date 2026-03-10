@@ -9,6 +9,8 @@ import type {
 } from '../types/api';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 500;
 
 class ApiError extends Error {
   status: number;
@@ -22,32 +24,76 @@ class ApiError extends Error {
   }
 }
 
+function isRetryable(status: number): boolean {
+  return status >= 500 || status === 408 || status === 429;
+}
+
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const correlationId = crypto.randomUUID();
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Correlation-ID': correlationId,
-      ...options.headers,
-    },
-  });
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Correlation-ID': correlationId,
+    ...options.headers,
+  };
 
-  if (!response.ok) {
-    let details: ProblemDetails;
-    try {
-      details = (await response.json()) as ProblemDetails;
-    } catch {
-      details = {
-        type: 'about:blank',
-        title: response.statusText || 'Request failed',
-        status: response.status,
-      };
+  let lastError: Error | undefined;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      await sleep(RETRY_DELAY_MS * Math.pow(2, attempt - 1));
     }
-    throw new ApiError(response.status, details);
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error('Network error');
+      if (attempt < MAX_RETRIES) continue;
+      throw lastError;
+    }
+
+    if (!response.ok) {
+      if (isRetryable(response.status) && attempt < MAX_RETRIES) {
+        lastError = new Error(`HTTP ${response.status}`);
+        continue;
+      }
+
+      const contentType = response.headers.get('Content-Type') ?? '';
+      let details: ProblemDetails;
+      if (contentType.includes('json')) {
+        try {
+          details = (await response.json()) as ProblemDetails;
+        } catch {
+          details = {
+            type: 'about:blank',
+            title: response.statusText || 'Request failed',
+            status: response.status,
+          };
+        }
+      } else {
+        const text = await response.text().catch(() => '');
+        details = {
+          type: 'about:blank',
+          title: text.slice(0, 200) || response.statusText || 'Request failed',
+          status: response.status,
+        };
+      }
+      throw new ApiError(response.status, details);
+    }
+
+    const contentType = response.headers.get('Content-Type') ?? '';
+    if (!contentType.includes('json')) {
+      throw new Error(`Unexpected Content-Type: ${contentType}`);
+    }
+
+    return response.json() as Promise<T>;
   }
 
-  return response.json() as Promise<T>;
+  throw lastError ?? new Error('Request failed after retries');
 }
 
 export const apiClient = {
