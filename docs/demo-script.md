@@ -217,6 +217,193 @@ If time is short, do Acts 1, 4, 6, and 9 only:
 
 ---
 
+## Deploying Infrastructure to Azure
+
+This section walks through provisioning the full Azure environment using the Bicep
+templates in `infra/`. Follow these steps to deploy the system to a real Azure subscription.
+
+### Prerequisites
+
+- **Azure CLI** 2.64+ installed: `az --version`
+- **Bicep CLI** 0.30+ installed: `az bicep version` (or `az bicep install`)
+- **Azure subscription** with Contributor access
+- **Logged in**: `az login`
+
+### Step 1: Create the Resource Group
+
+```bash
+# Dev environment
+az group create \
+  --name rg-portaljobs-dev \
+  --location eastus2 \
+  --tags project=PortalJobSystem environment=dev managedBy=bicep
+```
+
+### Step 2: Validate the Template (Dry Run)
+
+Always validate before deploying — this catches parameter errors, SKU availability,
+and naming conflicts without creating any resources:
+
+```bash
+az deployment group validate \
+  --resource-group rg-portaljobs-dev \
+  --template-file infra/main.bicep \
+  --parameters infra/parameters/dev.bicepparam \
+  --parameters sqlAdminPassword='YourSecureP@ssw0rd!'
+```
+
+**Expected output**: `"provisioningState": "Succeeded"` — no resources created.
+
+### Step 3: Preview Changes (What-If)
+
+See exactly what Azure will create before committing:
+
+```bash
+az deployment group what-if \
+  --resource-group rg-portaljobs-dev \
+  --template-file infra/main.bicep \
+  --parameters infra/parameters/dev.bicepparam \
+  --parameters sqlAdminPassword='YourSecureP@ssw0rd!'
+```
+
+Review the output — you should see 9 resources being created:
+1. User-Assigned Managed Identity
+2. Storage Account (general-purpose)
+3. Azure Cache for Redis (Basic C0)
+4. SQL Server + Serverless Database
+5. App Service Plan (B1) + Web App
+6. Function App (Consumption) + Storage Account
+7. Event Grid Custom Topic + Subscription
+
+### Step 4: Deploy
+
+```bash
+az deployment group create \
+  --name deploy-portaljobs-$(date +%Y%m%d-%H%M%S) \
+  --resource-group rg-portaljobs-dev \
+  --template-file infra/main.bicep \
+  --parameters infra/parameters/dev.bicepparam \
+  --parameters sqlAdminPassword='YourSecureP@ssw0rd!'
+```
+
+**Deployment takes ~5-8 minutes.** Redis is the slowest resource to provision.
+
+> **Security note**: Never commit real passwords. In CI/CD, pass `sqlAdminPassword`
+> as a pipeline secret. For production, use Entra-only authentication (the Bicep
+> templates support this — SQL module configures the managed identity as Entra admin).
+
+### Step 5: Verify Deployment
+
+```bash
+# Check deployment status
+az deployment group show \
+  --resource-group rg-portaljobs-dev \
+  --name deploy-portaljobs-<timestamp> \
+  --query properties.provisioningState
+
+# List all created resources
+az resource list \
+  --resource-group rg-portaljobs-dev \
+  --output table
+
+# Get key outputs (API hostname, Redis, SQL, Event Grid)
+az deployment group show \
+  --resource-group rg-portaljobs-dev \
+  --name deploy-portaljobs-<timestamp> \
+  --query properties.outputs
+```
+
+### Step 6: Deploy Application Code
+
+After infrastructure is provisioned, deploy the application:
+
+```bash
+# Publish the API
+dotnet publish backend/api/ -c Release -o ./publish/api
+
+# Deploy to App Service
+az webapp deploy \
+  --resource-group rg-portaljobs-dev \
+  --name app-portaljobs-<unique-suffix> \
+  --src-path ./publish/api \
+  --type zip
+
+# Publish the Functions
+dotnet publish backend/workers/ -c Release -o ./publish/workers
+cd publish/workers && zip -r ../workers.zip . && cd ../..
+
+# Deploy to Function App
+az functionapp deployment source config-zip \
+  --resource-group rg-portaljobs-dev \
+  --name func-portaljobs-<unique-suffix> \
+  --src ./publish/workers.zip
+```
+
+> **Tip**: The `<unique-suffix>` is a 13-character hash from `uniqueString(resourceGroup().id)`.
+> Get it from the deployment outputs: `az deployment group show ... --query properties.outputs.uniqueSuffix.value`
+
+### Step 7: Verify the Deployed API
+
+```bash
+# Get the API hostname from deployment outputs
+API_HOST=$(az deployment group show \
+  --resource-group rg-portaljobs-dev \
+  --name deploy-portaljobs-<timestamp> \
+  --query properties.outputs.appServiceHostName.value -o tsv)
+
+# Health check
+curl https://$API_HOST/health
+
+# Swagger UI
+echo "Open: https://$API_HOST/swagger"
+
+# Submit a test job
+curl -X POST https://$API_HOST/api/files/create \
+  -H "Content-Type: application/json" \
+  -d '{"path": "/demo/azure-test.txt"}'
+```
+
+### Deploying to Production
+
+```bash
+# Create prod resource group
+az group create --name rg-portaljobs-prod --location eastus2
+
+# Deploy with prod parameters
+az deployment group create \
+  --name deploy-portaljobs-prod-$(date +%Y%m%d-%H%M%S) \
+  --resource-group rg-portaljobs-prod \
+  --template-file infra/main.bicep \
+  --parameters infra/parameters/prod.bicepparam \
+  --parameters sqlAdminPassword='$(PROD_SQL_PASSWORD)'
+```
+
+### Estimated Monthly Cost (Dev)
+
+Per constitution §7 cost discipline:
+
+| Resource | SKU | Est. Cost |
+|----------|-----|-----------|
+| Redis | Basic C0 | ~$16/mo |
+| SQL Database | Serverless (1 vCore) | ~$5/mo (auto-pause) |
+| App Service | B1 | ~$13/mo |
+| Functions | Consumption | ~$0 (free tier) |
+| Storage (×2) | Standard LRS | ~$1/mo |
+| Event Grid | Custom Topic | ~$0 (first 100K ops free) |
+| **Total** | | **~$35/mo** |
+
+### Tearing Down
+
+```bash
+# Delete everything in the resource group
+az group delete --name rg-portaljobs-dev --yes --no-wait
+
+# Verify deletion
+az group show --name rg-portaljobs-dev 2>/dev/null || echo "Deleted"
+```
+
+---
+
 ## Troubleshooting
 
 ### Aspire fails to start
