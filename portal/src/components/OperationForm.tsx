@@ -68,6 +68,8 @@ export function OperationForm({ operationType }: OperationFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const polling = useJobPolling();
 
+  const { stopPolling } = polling;
+
   const resetForm = useCallback(() => {
     setSourcePath('');
     setDestinationPath('');
@@ -76,13 +78,12 @@ export function OperationForm({ operationType }: OperationFormProps) {
     setAccepted(null);
     setError(null);
     setFieldErrors({});
-    polling.stopPolling();
-  }, [polling.stopPolling]);
+    stopPolling();
+  }, [stopPolling]);
 
-  // C-09: Reset form state when operation type changes
   useEffect(() => {
     resetForm();
-  }, [operationType]);
+  }, [operationType, resetForm]);
 
   const validate = (): boolean => {
     const errors: Record<string, string[]> = {};

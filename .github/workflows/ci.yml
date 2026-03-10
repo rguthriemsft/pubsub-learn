@@ -137,7 +137,9 @@ jobs:
         run: npm run build
 
   # ──────────────────────────────────────────────
-  # Job 3: Validate Bicep infrastructure templates
+  # Job 3: Validate Bicep templates (offline compile only)
+  # Full what-if validation requires Azure credentials
+  # and is deferred to the deploy-dev job.
   # ──────────────────────────────────────────────
   bicep-validate:
     name: Bicep Validate
@@ -146,23 +148,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Azure CLI login (OIDC)
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
       - name: Compile Bicep
         run: az bicep build --file infra/main.bicep
-
-      - name: What-If (PR only)
-        if: github.event_name == 'pull_request'
-        run: |
-          az deployment group what-if \
-            --resource-group rg-portaljobs-dev \
-            --template-file infra/main.bicep \
-            --parameters infra/parameters/dev.bicepparam
 
   # ──────────────────────────────────────────────
   # Job 4: Deploy to dev (main branch only)
