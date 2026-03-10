@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Diagnostics;
 using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
@@ -19,6 +20,7 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
     private readonly IJobsService _jobsService;
     private readonly IEventGridPublisher _eventGridPublisher;
     private readonly ILogger<CreateEndpoint> _logger;
+    private readonly ApiMetrics _metrics;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateEndpoint"/>.
@@ -26,11 +28,13 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
     public CreateEndpoint(
         IJobsService jobsService,
         IEventGridPublisher eventGridPublisher,
-        ILogger<CreateEndpoint> logger)
+        ILogger<CreateEndpoint> logger,
+        ApiMetrics metrics)
     {
         _jobsService = jobsService;
         _eventGridPublisher = eventGridPublisher;
         _logger = logger;
+        _metrics = metrics;
     }
 
     /// <inheritdoc />
@@ -52,6 +56,9 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
     /// <inheritdoc />
     public override async Task HandleAsync(CreateRequest req, CancellationToken ct)
     {
+        using var activity = ApiActivitySource.Source.StartActivity("ProcessFileOperation");
+        activity?.SetTag("operation.type", "create");
+
         var stopwatch = Stopwatch.StartNew();
         var correlationId = HttpContext.GetCorrelationId();
         var content = req.Content ?? "";
@@ -95,6 +102,8 @@ public sealed class CreateEndpoint : Endpoint<CreateRequest, JobAcceptedResponse
         }
 
         stopwatch.Stop();
+        _metrics.RecordJobSubmitted("create");
+        _metrics.RecordRequestDuration("/api/files/create", stopwatch.ElapsedMilliseconds);
         _logger.LogInformation(
             "POST /api/files/create completed — JobType={JobType}, JobId={JobId}, Duration={Duration}ms",
             "create", jobId, stopwatch.ElapsedMilliseconds);

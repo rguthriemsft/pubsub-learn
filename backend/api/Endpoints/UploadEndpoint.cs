@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Diagnostics;
 using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
@@ -18,6 +19,7 @@ public sealed class UploadEndpoint : Endpoint<UploadRequest, JobAcceptedResponse
     private readonly IJobsService _jobsService;
     private readonly IEventGridPublisher _eventGridPublisher;
     private readonly ILogger<UploadEndpoint> _logger;
+    private readonly ApiMetrics _metrics;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UploadEndpoint"/>.
@@ -25,11 +27,13 @@ public sealed class UploadEndpoint : Endpoint<UploadRequest, JobAcceptedResponse
     public UploadEndpoint(
         IJobsService jobsService,
         IEventGridPublisher eventGridPublisher,
-        ILogger<UploadEndpoint> logger)
+        ILogger<UploadEndpoint> logger,
+        ApiMetrics metrics)
     {
         _jobsService = jobsService;
         _eventGridPublisher = eventGridPublisher;
         _logger = logger;
+        _metrics = metrics;
     }
 
     /// <inheritdoc />
@@ -51,6 +55,9 @@ public sealed class UploadEndpoint : Endpoint<UploadRequest, JobAcceptedResponse
     /// <inheritdoc />
     public override async Task HandleAsync(UploadRequest req, CancellationToken ct)
     {
+        using var activity = ApiActivitySource.Source.StartActivity("ProcessFileOperation");
+        activity?.SetTag("operation.type", "upload");
+
         var stopwatch = Stopwatch.StartNew();
         var correlationId = HttpContext.GetCorrelationId();
         var parameters = new { destinationPath = req.DestinationPath, blobReference = req.BlobReference };
@@ -93,6 +100,8 @@ public sealed class UploadEndpoint : Endpoint<UploadRequest, JobAcceptedResponse
         }
 
         stopwatch.Stop();
+        _metrics.RecordJobSubmitted("upload");
+        _metrics.RecordRequestDuration("/api/files/upload", stopwatch.ElapsedMilliseconds);
         _logger.LogInformation(
             "POST /api/files/upload completed — JobType={JobType}, JobId={JobId}, Duration={Duration}ms",
             "upload", jobId, stopwatch.ElapsedMilliseconds);

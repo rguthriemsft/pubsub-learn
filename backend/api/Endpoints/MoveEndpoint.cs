@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Diagnostics;
 using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
@@ -18,6 +19,7 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
     private readonly IJobsService _jobsService;
     private readonly IEventGridPublisher _eventGridPublisher;
     private readonly ILogger<MoveEndpoint> _logger;
+    private readonly ApiMetrics _metrics;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MoveEndpoint"/>.
@@ -25,11 +27,13 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
     public MoveEndpoint(
         IJobsService jobsService,
         IEventGridPublisher eventGridPublisher,
-        ILogger<MoveEndpoint> logger)
+        ILogger<MoveEndpoint> logger,
+        ApiMetrics metrics)
     {
         _jobsService = jobsService;
         _eventGridPublisher = eventGridPublisher;
         _logger = logger;
+        _metrics = metrics;
     }
 
     /// <inheritdoc />
@@ -51,6 +55,9 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
     /// <inheritdoc />
     public override async Task HandleAsync(MoveRequest req, CancellationToken ct)
     {
+        using var activity = ApiActivitySource.Source.StartActivity("ProcessFileOperation");
+        activity?.SetTag("operation.type", "move");
+
         var stopwatch = Stopwatch.StartNew();
         var correlationId = HttpContext.GetCorrelationId();
         var parameters = new { sourcePath = req.SourcePath, destinationPath = req.DestinationPath };
@@ -93,6 +100,8 @@ public sealed class MoveEndpoint : Endpoint<MoveRequest, JobAcceptedResponse>
         }
 
         stopwatch.Stop();
+        _metrics.RecordJobSubmitted("move");
+        _metrics.RecordRequestDuration("/api/files/move", stopwatch.ElapsedMilliseconds);
         _logger.LogInformation(
             "POST /api/files/move completed — JobType={JobType}, JobId={JobId}, Duration={Duration}ms",
             "move", jobId, stopwatch.ElapsedMilliseconds);
