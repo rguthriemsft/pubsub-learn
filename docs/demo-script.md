@@ -35,7 +35,7 @@ dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 cd portal && npm test && cd ..
 ```
 
-**Expected**: 308 .NET tests + 25 Vitest tests = 333 total, all passing.
+**Expected**: 331 .NET tests + 25 Vitest tests + 27 Playwright E2E tests = 383 total, all passing.
 
 ### 3. Start the System
 
@@ -175,7 +175,7 @@ Open these tabs before the demo starts:
 dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 ```
 
-> *"333 tests across 4 test projects: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), and Vitest for the portal."*
+> *"383 tests across 5 test suites: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), Vitest for the portal, and Playwright E2E for full user workflows."*
 
 **Show a test file** — open `tests/contract/FileOperations/ListJobsEndpointContractTests.cs`:
 - *"Contract tests use WebApplicationFactory — the real API pipeline with mocked dependencies. They test HTTP status codes, response shapes, headers, content types. Every endpoint has them."*
@@ -198,7 +198,7 @@ dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 
 ### Act 10: What's Next (1 min)
 
-> *"The system works but it's not production-ready. We identified 24 bugs, have zero security hardening, no E2E tests, no performance baseline. The next phases are: bug fixes → security → observability → Playwright E2E → performance → real deployment. Each one follows the same pipeline — spec first, implement second, review always."*
+> *"The system works and has real security hardening, observability with custom metrics, and Playwright E2E tests. The next phases are: performance baseline → real Azure deployment → CI/CD pipeline. Each one follows the same pipeline — spec first, implement second, review always."*
 
 **Show**: `docs/next-features.md` briefly — the priority order.
 
@@ -442,4 +442,107 @@ cat /tmp/output.txt
 # Pre-pull the image
 docker pull mcr.microsoft.com/mssql/server:2022-latest
 # Aspire waits for health checks — give it 30-60 seconds on first run
+```
+
+### Contract tests fail with "inotify instances" error
+```bash
+# Too many WebApplicationFactory instances exhaust the Linux file watcher limit.
+# Set this env var to disable config file watching during tests:
+DOTNET_hostBuilder__reloadConfigOnChange=false dotnet test --filter "FullyQualifiedName!~Integration"
+```
+
+---
+
+## Event Grid Local Development
+
+By default, the API uses a `LocalEventGridPublisher` that logs events to the console
+instead of publishing to Azure Event Grid. This lets you develop and test without any
+Azure resources.
+
+To connect a **real Event Grid Topic** and have Azure Functions trigger locally:
+
+### Step 1: Create an Event Grid Topic
+
+```bash
+az eventgrid topic create \
+  --name portaljobs-dev \
+  --resource-group pubsub \
+  --location westus3 \
+  --input-schema eventgridschema
+
+# Get the endpoint and key
+az eventgrid topic show --name portaljobs-dev -g pubsub --query "endpoint" -o tsv
+az eventgrid topic key list --name portaljobs-dev -g pubsub --query "key1" -o tsv
+```
+
+### Step 2: Configure API with User Secrets
+
+```bash
+cd backend/api
+dotnet user-secrets set "EventGrid:TopicEndpoint" "https://portaljobs-dev.westus3-1.eventgrid.azure.net/api/events"
+dotnet user-secrets set "EventGrid:TopicKey" "<your-key-from-step-1>"
+```
+
+When `EventGrid:TopicEndpoint` is set, the API uses the real `EventGridPublisher`.
+When empty/missing, it falls back to `LocalEventGridPublisher`.
+
+### Step 3: Install Dev Tunnel CLI
+
+```bash
+# Install the devtunnel CLI
+curl -sL https://aka.ms/DevTunnelCliInstall | bash
+
+# Login with your Microsoft account
+devtunnel login
+```
+
+### Step 4: Create a Tunnel for Azure Functions
+
+```bash
+# Create a persistent tunnel
+devtunnel create --allow-anonymous
+
+# Add port 7071 (Azure Functions default)
+devtunnel port create -p 7071
+
+# Start hosting the tunnel
+devtunnel host
+```
+
+Note the tunnel URL (e.g., `https://<tunnel-id>-7071.usw3.devtunnels.ms`).
+
+### Step 5: Create Event Grid Subscription
+
+```bash
+TUNNEL_URL="https://<tunnel-id>-7071.usw3.devtunnels.ms"
+
+az eventgrid event-subscription create \
+  --name local-functions-sub \
+  --source-resource-id $(az eventgrid topic show --name portaljobs-dev -g pubsub --query id -o tsv) \
+  --endpoint "$TUNNEL_URL/runtime/webhooks/EventGrid?functionName=FileOperationFunction" \
+  --endpoint-type webhook
+```
+
+### Step 6: Start Functions Locally
+
+```bash
+cd backend/workers
+func start
+```
+
+### Step 7: Test the Full Flow
+
+1. Start Aspire: `dotnet run --project aspire/AppHost`
+2. Open the portal and submit a file operation
+3. Watch the Functions terminal — you should see the event arrive and trigger processing
+
+### Teardown
+
+```bash
+# Delete the Event Grid subscription
+az eventgrid event-subscription delete --name local-functions-sub \
+  --source-resource-id $(az eventgrid topic show --name portaljobs-dev -g pubsub --query id -o tsv)
+
+# Stop the tunnel
+devtunnel delete-all
 ```
