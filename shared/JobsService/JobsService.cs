@@ -127,4 +127,23 @@ internal sealed class JobsService : IJobsService
             return false;
         }
     }
+
+    /// <inheritdoc />
+    public Task<(IReadOnlyList<JobRecord> Items, int TotalCount)> ListJobsAsync(
+        int page,
+        int pageSize,
+        string? stateFilter,
+        CancellationToken cancellationToken = default)
+    {
+        // TODO: Implement with Redis SCAN + SQL fallback when infrastructure supports listing.
+        throw new NotImplementedException("ListJobsAsync requires Redis SCAN or SQL listing support not yet implemented.");
+    }
+
+    /// <inheritdoc />
+    public Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
+        CancellationToken cancellationToken = default)
+    {
+        // TODO: Implement with Redis aggregation or SQL COUNT when infrastructure supports it.
+        throw new NotImplementedException("GetJobCountsByStateAsync requires Redis or SQL aggregation support not yet implemented.");
+    }
 }

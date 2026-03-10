@@ -1,0 +1,179 @@
+# Portal Job System — CI/CD Pipeline
+# Builds, tests, validates, and deploys the full stack:
+#   .NET backend, React portal, and Bicep infrastructure.
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NODE_VERSION: "22"
+  DOTNET_VERSION: "10.0.x"
+
+jobs:
+  # ──────────────────────────────────────────────
+  # Job 0: Constitution §8.1 — Spec-first gate
+  # Verifies that implementation changes have a
+  # corresponding spec. Prevents YOLO violations.
+  # ──────────────────────────────────────────────
+  spec-first-gate:
+    name: Spec-First Gate (§8.1)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check spec-first compliance
+        run: |
+          set -euo pipefail
+
+          # Get files changed in this PR vs base branch
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+
+          # Check if implementation files were changed
+          IMPL_CHANGED=false
+          for pattern in "backend/" "portal/src/" "shared/"; do
+            if echo "$CHANGED_FILES" | grep -q "^${pattern}"; then
+              IMPL_CHANGED=true
+              break
+            fi
+          done
+
+          if [ "$IMPL_CHANGED" = "false" ]; then
+            echo "✅ No implementation files changed — spec gate passes"
+            exit 0
+          fi
+
+          # Implementation changed — verify a spec was also modified
+          SPEC_CHANGED=false
+          if echo "$CHANGED_FILES" | grep -q "^specs/"; then
+            SPEC_CHANGED=true
+          fi
+
+          if [ "$SPEC_CHANGED" = "false" ]; then
+            echo "❌ SPEC-FIRST VIOLATION (Constitution §8.1, §8.4)"
+            echo ""
+            echo "Implementation files were changed but no spec in specs/ was modified."
+            echo "The constitution requires: spec FIRST, then implementation."
+            echo ""
+            echo "Changed implementation files:"
+            echo "$CHANGED_FILES" | grep -E "^(backend/|portal/src/|shared/)" || true
+            echo ""
+            echo "To fix: update or create a spec in specs/ that covers this change."
+            echo "If this is a genuine exception, document it per §8.4.4."
+            exit 1
+          fi
+
+          echo "✅ Spec-first compliance verified — specs/ modified alongside implementation"
+
+  # ──────────────────────────────────────────────
+  # Job 1: Build and test the .NET solution
+  # ──────────────────────────────────────────────
+  build-and-test:
+    name: .NET Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore
+
+      - name: Test (unit only)
+        run: dotnet test --no-build --filter "FullyQualifiedName!~Integration"
+
+  # ──────────────────────────────────────────────
+  # Job 2: Build and test the React portal
+  # ──────────────────────────────────────────────
+  portal-build:
+    name: Portal Build & Test
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: portal
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # ──────────────────────────────────────────────
+  # Job 3: Validate Bicep templates (offline compile only)
+  # Full what-if validation requires Azure credentials
+  # and is deferred to the deploy-dev job.
+  # ──────────────────────────────────────────────
+  bicep-validate:
+    name: Bicep Validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile Bicep
+        run: az bicep build --file infra/main.bicep
+
+  # ──────────────────────────────────────────────
+  # Job 4: Deploy to dev (main branch only)
+  # ──────────────────────────────────────────────
+  deploy-dev:
+    name: Deploy to Dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-and-test, portal-build, bicep-validate]
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure CLI login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy infrastructure
+        run: |
+          az deployment group create \
+            --resource-group rg-portaljobs-dev \
+            --template-file infra/main.bicep \
+            --parameters infra/parameters/dev.bicepparam

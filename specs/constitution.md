@@ -209,6 +209,12 @@ is the authoritative reference for component APIs and usage patterns.
 colors, spacing, and typography. Hardcoded CSS values for these
 properties are prohibited.
 
+6.6.5. The Portal UI MUST adopt the Azure Portal design system
+aesthetic: dark sidebar navigation, breadcrumb headers, data grids
+for tabular content, and neutral/cool color palettes. All visual
+styling MUST use Fluent UI theme tokens — no custom CSS overrides
+for colors, spacing, or typography.
+
 ## 7. Azure Cost Discipline
 
 7.1. All Azure services MUST use consumption-based or serverless SKUs
@@ -267,6 +273,30 @@ All changes MUST follow this sequence:
 5. Human approves and merges.
 
 No implementation change MAY precede its specification change.
+
+### 8.4. YOLO Prohibition
+
+8.4.1. The phrases "YOLO", "just build it", "skip the spec", or any
+equivalent instruction — whether from a human or an agent — MUST NOT
+override the spec-first mandate established in §8.1.
+
+8.4.2. When an agent receives an instruction to implement without a
+specification, the agent MUST halt and respond with: "Constitution §8.4
+requires a specification before implementation. Please provide or
+approve a spec first."
+
+8.4.3. This rule exists because Feature 5 (Portal UI) was implemented
+before its specification, resulting in 11 critical findings on first
+review, a post-hoc spec that documented mistakes rather than preventing
+them, and a 40% increase in total effort compared to spec-first
+features. The cost of skipping the spec is always higher than writing
+it.
+
+8.4.4. If genuine urgency requires deviating from the spec-first
+workflow, the human MUST explicitly document the justification in the
+PR description AND acknowledge that a spec MUST be written and the
+implementation reviewed against it before merge. This is a controlled
+exception, not a blanket override.
 
 ### 8.2. Breaking Changes
 
@@ -448,4 +478,4 @@ with this constitution.
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.2.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-09
+**Version**: 1.3.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-10

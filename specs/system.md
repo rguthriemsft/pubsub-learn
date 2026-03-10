@@ -279,6 +279,9 @@ Operation handlers MUST NOT execute the file operation directly.
 - Calls the appropriate Operation API endpoint for each action.
 - Polls Status API for job progress.
 - Displays job status and notifications to the user.
+- MUST adopt the Azure Portal design aesthetic: dark sidebar
+  navigation, breadcrumb headers, data grids for tabular content,
+  and neutral/cool color palettes using Fluent UI theme tokens.
 - MUST NOT communicate directly with Event Grid, Redis, or SQL.
 - Polling interval, backoff strategy, maximum attempts, and
   timeout are defined in the Portal UI feature specification.
