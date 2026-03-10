@@ -67,7 +67,7 @@ public sealed class SystemStatusEndpoint : EndpointWithoutRequest<SystemStatusRe
         {
             TotalJobs = totalJobs,
             ByState = counts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
-            Uptime = uptime.ToString(@"hh\:mm\:ss")
+            Uptime = FormatUptime(uptime)
         };
 
         stopwatch.Stop();
@@ -76,5 +76,14 @@ public sealed class SystemStatusEndpoint : EndpointWithoutRequest<SystemStatusRe
             totalJobs, stopwatch.ElapsedMilliseconds);
 
         await HttpContext.Response.SendAsync(response, 200, cancellation: ct);
+    }
+
+    private static string FormatUptime(TimeSpan uptime)
+    {
+        if (uptime.TotalDays >= 1)
+            return $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m";
+        if (uptime.TotalHours >= 1)
+            return $"{(int)uptime.TotalHours}h {uptime.Minutes}m {uptime.Seconds}s";
+        return $"{uptime.Minutes}m {uptime.Seconds}s";
     }
 }

@@ -18,5 +18,6 @@ param environmentName = 'prod'
 param location = 'eastus2'
 param sqlAdminLogin = 'sqladmin'
 // NOTE: In CI/CD, override sqlAdminPassword via pipeline secret:
-//   --parameters sqlAdminPassword=$(SQL_ADMIN_PASSWORD)
-param sqlAdminPassword = 'REPLACE_IN_PIPELINE'
+//   --parameters sqlAdminPassword=$(PROD_SQL_PASSWORD)
+// Deliberately left without a default — deployment will fail if not provided.
+param sqlAdminPassword = ''

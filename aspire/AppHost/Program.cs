@@ -17,7 +17,9 @@ var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers
     .WaitFor(redis)
     .WaitFor(sql);
 
-builder.AddNpmApp("portal", "../../portal", "dev")
+var portalPath = Path.GetFullPath(Path.Combine(Projects.PortalJobSystem_AppHost.ProjectPath, "..", "..", "portal"));
+
+builder.AddNpmApp("portal", portalPath, "dev")
     .WithReference(api)
     .WaitFor(api)
     .WithHttpEndpoint(port: 5173, env: "PORT")

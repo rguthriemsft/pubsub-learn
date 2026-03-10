@@ -6,6 +6,7 @@ interface UseJobPollingOptions {
   initialIntervalMs?: number;
   maxIntervalMs?: number;
   maxAttempts?: number;
+  wallClockTimeoutMs?: number;
 }
 
 interface PollingState {
@@ -20,6 +21,7 @@ export function useJobPolling(options: UseJobPollingOptions = {}) {
     initialIntervalMs = 1000,
     maxIntervalMs = 10000,
     maxAttempts = 60,
+    wallClockTimeoutMs = 300000,
   } = options;
 
   const [state, setState] = useState<PollingState>({
@@ -32,6 +34,7 @@ export function useJobPolling(options: UseJobPollingOptions = {}) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const jobIdRef = useRef<string | null>(null);
   const attemptRef = useRef<number>(0);
+  const startTimeRef = useRef<number>(0);
 
   const stopPolling = useCallback(() => {
     if (timerRef.current) {
@@ -63,7 +66,7 @@ export function useJobPolling(options: UseJobPollingOptions = {}) {
           return;
         }
 
-        if (attemptRef.current >= maxAttempts) {
+        if (attemptRef.current >= maxAttempts || Date.now() - startTimeRef.current >= wallClockTimeoutMs) {
           setState(prev => ({
             ...prev,
             isPolling: false,
@@ -84,7 +87,7 @@ export function useJobPolling(options: UseJobPollingOptions = {}) {
         jobIdRef.current = null;
       }
     },
-    [maxAttempts, maxIntervalMs],
+    [maxAttempts, maxIntervalMs, wallClockTimeoutMs],
   );
 
   const startPolling = useCallback(
@@ -92,6 +95,7 @@ export function useJobPolling(options: UseJobPollingOptions = {}) {
       stopPolling();
       jobIdRef.current = jobId;
       attemptRef.current = 0;
+      startTimeRef.current = Date.now();
       setState({ status: null, isPolling: true, error: null, attempts: 0 });
       timerRef.current = setTimeout(() => poll(jobId, initialIntervalMs), initialIntervalMs);
     },
