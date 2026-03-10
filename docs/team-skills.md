@@ -1,168 +1,145 @@
 # Team Skills — Portal Job System Squad
 
-Skills the team should develop and have available for future work.
+**Updated**: 2026-03-10
+**Purpose**: Skills demonstrated, gaps identified, and skills to create for future work.
 
 ---
 
-## Existing Skills (Demonstrated)
+## Skills Demonstrated (Expert Level)
 
-### Architecture & Design
-- **spec-driven-development**: Full Spec Kit pipeline (constitution → specify → clarify → checklist → plan → tasks → implement)
-- **fastendpoints-repr**: REPR pattern with groups, validators, and pre-processors
+These are skills the team has proven through delivered, tested, reviewed code.
+
+### Spec-Driven Development
+- **spec-kit-pipeline**: Full pipeline mastery — specify → clarify → checklist → plan → tasks → implement
+- **constitution-governance**: RFC 2119 rule authoring, amendment process, version bumps
+- **cross-artifact-analysis**: Detecting contradictions between specs, plans, and code
+- **spec-first-enforcement**: Automated CI gates, PR templates, §8.4 YOLO prohibition
+
+### Backend (.NET 10)
+- **fastendpoints-repr**: REPR pattern with groups, validators, pre-processors, OpenAPI
 - **redis-optimistic-locking**: WATCH/MULTI/EXEC with retry for concurrent state transitions
-- **aspire-orchestration**: AppHost resource wiring with health checks and dashboard
-
-### Code Quality
-- **gilfoyle-review**: Brutal quality gate catching constitution violations, security issues, and performance problems
+- **aspire-orchestration**: AppHost resource wiring, health checks, service discovery, dashboard
+- **jobs-service-abstraction**: Interface-driven design with Redis primary + SQL fallback
+- **async-first-design**: All I/O operations async/await, no blocking calls
+- **dependency-injection**: Options pattern, scoped/singleton lifetimes, mock substitution
 - **contract-testing**: WebApplicationFactory + NSubstitute for HTTP contract verification
-- **fluent-ui-theming**: Token-based styling with makeStyles() and zero hardcoded values
+- **brownfield-evolution**: Extending APIs without breaking existing contracts or tests
 
-### React/Frontend
+### Frontend (React + Fluent UI)
 - **react-polling-hook**: Exponential backoff polling with cleanup and terminal state detection
-- **fluent-ui-v9-components**: Breadcrumb, Card, Badge, MessageBar, Field, Input patterns
-- **api-client-patterns**: Fetch-based client with correlation ID propagation and resilient error parsing
+- **fluent-ui-v9-theming**: Token-based styling with makeStyles(), zero hardcoded values
+- **api-client-patterns**: Fetch-based client with correlation ID propagation, error parsing
+- **error-boundary**: Class component error boundary with fallback UI
+
+### Infrastructure
+- **bicep-modules**: Modular Azure templates with parameter validation, cost-discipline compliance
+- **github-actions-ci**: Multi-job pipeline with spec-first gate, build, test, validate, deploy
+- **managed-identity**: User-assigned identity for inter-service authentication
+
+### Process & Quality
+- **gilfoyle-review**: Brutal quality gate that catches real issues (11 criticals on Feature 5)
+- **bug-bash-methodology**: Systematic codebase audit identifying 20+ bugs across layers
+- **agent-scope-management**: 5-8 tasks per agent for predictable completion
+- **constitution-compliance**: Binary pass/fail against RFC 2119 rules
 
 ---
 
-## Skills to Develop (Gaps Identified)
+## Skills Gaps (Identified But Not Yet Demonstrated)
 
-### Security Skills
-- **owasp-api-security**: API security hardening (rate limiting, input sanitization, CORS lockdown)
-- **azure-managed-identity**: Passwordless authentication for Redis, SQL, Event Grid, Storage
-- **csp-headers**: Content Security Policy configuration for the portal SPA
-- **input-validation-depth**: Path traversal prevention on both client and server, regex DoS prevention
+### 🔴 Critical — Blocking Production Readiness
 
-### Performance Skills
-- **redis-caching-strategy**: Cache invalidation patterns, TTL management, memory optimization
-- **react-performance-profiling**: React DevTools Profiler, bundle analysis, code splitting
-- **sql-query-optimization**: Index strategy, query plan analysis, N+1 detection
-- **load-testing**: k6 or Locust for API endpoint stress testing
+| Skill | Why It's Critical | Learning Feature |
+|-------|-------------------|------------------|
+| **owasp-api-security** | No rate limiting, input sanitization incomplete, CORS too permissive | Feature 8: Security Hardening |
+| **managed-identity-auth** | Bicep creates identity but apps don't use it for Redis/SQL/EventGrid auth yet | Feature 8 |
+| **end-to-end-testing** | 333 tests but zero E2E — no proof the system works as a whole | Feature 9: Playwright E2E |
 
-### Observability Skills
-- **opentelemetry-custom-metrics**: Custom counters, histograms for job processing latency
-- **distributed-tracing**: End-to-end trace from portal → API → Event Grid → Worker → completion
-- **structured-logging-analysis**: Log correlation across services, alert rule creation
-- **health-check-patterns**: Deep health checks (Redis + SQL + Event Grid connectivity)
+### 🟡 High — Important for Operational Excellence
 
-### Infrastructure Skills
-- **bicep-modules**: Modular Azure resource templates with parameter validation
-- **azure-functions-isolated**: .NET isolated worker model for Azure Functions
-- **event-grid-dead-letter**: Dead letter queue configuration and retry policies
-- **github-actions-cicd**: Build → test → deploy pipeline with environment gates
+| Skill | Why It Matters | Learning Feature |
+|-------|---------------|------------------|
+| **opentelemetry-custom-metrics** | Aspire gives us traces but no custom business metrics (job latency, failure rate) | Feature 10: Observability |
+| **distributed-tracing-deep** | Traces exist but don't span portal → API → EventGrid → Worker → completion | Feature 10 |
+| **health-check-deep** | Health endpoint only checks Redis, not SQL or EventGrid | Feature 10 |
+| **playwright-testing** | Portal has no browser-level tests, no accessibility audit | Feature 9 |
+| **load-testing** | No performance baseline, no stress test, no idea where bottlenecks are | Feature 11: Performance |
 
-### Testing Skills
-- **playwright-e2e**: End-to-end browser tests for portal workflows
-- **testcontainers-integration**: Redis + SQL containers for integration test isolation
-- **mutation-testing**: Stryker.NET for measuring test quality beyond coverage
-- **chaos-engineering**: Simbit/Polly fault injection for resilience testing
+### 🟢 Medium — Important for Team Growth
 
-### Architecture Skills
-- **event-sourcing-patterns**: Event-driven state reconstruction from Event Grid events
-- **saga-pattern**: Distributed transaction management across services
-- **feature-flags**: Environment-based service switching and gradual rollout
-- **api-versioning**: Header-based or URL-based API version management
+| Skill | Context | Learning Feature |
+|-------|---------|------------------|
+| **react-performance-profiling** | Bundle size unknown, no code splitting, no lazy loading | Feature 11 |
+| **sql-query-optimization** | SQL is currently just a fallback reader — no indexing strategy | Feature 11 |
+| **feature-flags** | MockJobsService in production code without environment switching | Feature 8 |
+| **api-versioning** | No versioning strategy — adding/changing endpoints will eventually break clients | Feature 12 |
+| **mutation-testing** | 333 tests but unknown mutation score — tests might be shallow | Future |
 
----
+### 🔵 Low — Nice to Have
 
-## Skill Priority Matrix
-
-| Skill | Impact | Effort | Priority |
-|-------|--------|--------|----------|
-| owasp-api-security | High | Medium | 🔴 Critical |
-| azure-managed-identity | High | Medium | 🔴 Critical |
-| opentelemetry-custom-metrics | High | Low | 🟡 High |
-| playwright-e2e | High | Medium | 🟡 High |
-| bicep-modules | High | High | 🟡 High |
-| load-testing | Medium | Low | 🟢 Medium |
-| feature-flags | Medium | Low | 🟢 Medium |
-| mutation-testing | Medium | Medium | 🟢 Medium |
-| chaos-engineering | Medium | High | 🔵 Low |
-| event-sourcing-patterns | Low | High | 🔵 Low |
-|-----------|--------------|---------|------|
-| C#/.NET 10 | Expert | 296 passing tests, async-first, DI throughout | No |
-| FastEndpoints | Advanced | REPR pattern, preprocessors, validators | No (but should document quirks) |
-| Redis/StackExchange | Advanced | WATCH/MULTI/EXEC, TTL, optimistic locking | No |
-| xUnit Testing | Advanced | Contract tests, mocking patterns, NSubstitute | No |
-| React/TypeScript | Intermediate | Working SPA, hooks, but Parker found 11 criticals | Yes — constitution compliance |
-| Fluent UI v9 | Intermediate | Components used correctly but token discovery was manual | Yes — needs cheat sheet |
-| Azure Functions | Intermediate | EventGrid triggers, Polly resilience | No |
-| Spec Kit Pipeline | Advanced | Full pipeline exercised across 5 features | No |
-| Infrastructure/Bicep | None | Phase 6 not started | Yes — critical gap |
-| CI/CD (GitHub Actions) | None | No workflows exist | Yes — critical gap |
-| OpenTelemetry (Frontend) | None | Portal has zero instrumentation | Yes |
-| Security Testing | None | No OWASP scanning, no pen testing | Yes |
-| Performance Testing | None | No load tests, no benchmarks | Yes |
-| Accessibility Testing | Basic | ARIA labels present but no automated a11y tests | Yes |
+| Skill | Context |
+|-------|---------|
+| **chaos-engineering** | What happens when Redis goes down? EventGrid is unreachable? |
+| **event-sourcing** | Current model is CRUD — event sourcing would give full audit trail |
+| **saga-pattern** | Multi-step operations (move = copy + delete) need orchestration |
+| **container-publishing** | .NET built-in container support vs Dockerfile |
 
 ---
 
-## Recommended Skills to Add to the Team
+## Recommended Squad Skills to Create
 
-### 1. `azure-bicep-specialist` (Priority: HIGH)
-**Why**: Phase 6 (Infrastructure) is blocked without IaC expertise.
-**Skills needed**: Bicep module composition, managed identity setup, Event Grid topic configuration, Redis/SQL provisioning, cost-optimized SKU selection.
-**Deliverable**: `infra/main.bicep` + modules for all 5 Azure resources.
+These should be created as `.squad/skills/` files following the skill.md template:
 
-### 2. `github-actions-engineer` (Priority: HIGH)
-**Why**: No CI/CD exists. All quality gates are manual. PRs merge on trust.
-**Skills needed**: GitHub Actions workflow authoring, .NET build/test matrix, Node.js build/test, branch protection rules, status checks.
-**Deliverable**: `.github/workflows/ci.yml` with build + test on PR, block merge on failure.
+### Immediate (create now)
 
-### 3. `otel-frontend-engineer` (Priority: MEDIUM)
-**Why**: Constitution §6.4 says "All components MUST use OpenTelemetry." Portal has zero instrumentation.
-**Skills needed**: `@opentelemetry/sdk-trace-web`, `@opentelemetry/exporter-otlp-http`, React error boundary integration, custom spans for API calls and polling.
-**Deliverable**: Portal OTLP trace export to Aspire Dashboard.
+1. **fastendpoints-quirks** — Document all the framework gotchas:
+   - `SendAsync` is on HttpResponse, not endpoint base
+   - `WriteAsJsonAsync` overrides content type
+   - `UseProblemDetails()` error format
+   - Validator registration and FluentValidation patterns
 
-### 4. `security-reviewer` (Priority: MEDIUM)
-**Why**: No OWASP Top 10 analysis has been done. CORS is open to localhost. No rate limiting. No CSP headers. No input sanitization beyond path validation.
-**Skills needed**: OWASP Top 10 checklist, CSP header configuration, rate limiting middleware, secrets scanning (detect accidentally committed keys).
-**Deliverable**: Security hardening feature spec + implementation.
+2. **fluent-ui-token-reference** — Quick reference card:
+   - Color tokens (colorBrandBackground, colorNeutralForeground3, etc.)
+   - Spacing tokens (spacingHorizontalL, spacingVerticalM, etc.)
+   - Typography tokens (fontSizeBase200, fontWeightSemibold, etc.)
+   - Common component patterns (Card, Badge, Field, MessageBar)
 
-### 5. `performance-engineer` (Priority: MEDIUM)
-**Why**: No load testing, no SLA targets, no benchmarks. System.md says "10-99 jobs/minute" but nobody verified it.
-**Skills needed**: k6/Locust load testing, .NET BenchmarkDotNet, React Lighthouse audits, Redis connection pool tuning.
-**Deliverable**: Performance baseline report + load test scripts.
+3. **aspire-local-dev** — How to run and debug with Aspire:
+   - Pre-pull Docker images (redis:7.4, aspire-dashboard)
+   - `dotnet run --project aspire/AppHost`
+   - Dashboard URL and how to read traces
+   - Connection string injection via WithReference()
 
-### 6. `accessibility-specialist` (Priority: LOW)
-**Why**: ARIA labels exist but no automated testing (axe-core, Playwright a11y). Keyboard navigation partially implemented.
-**Skills needed**: axe-core integration with Vitest, WCAG 2.1 AA compliance audit, screen reader testing.
-**Deliverable**: Accessibility test suite + compliance report.
+4. **dotnet-test-output-capture** — The shell workaround:
+   - `script -q -c 'TERM=dumb dotnet test ...' /tmp/output.txt`
+   - Why ANSI codes break standard capture
+   - Alternative: `dotnet test --logger "console;verbosity=detailed"`
 
----
+### Future (create when the skill is demonstrated)
 
-## Skills Files to Create in `.github/agents/`
-
-The following agent instruction files should be created for future work:
-
-```
-.github/agents/
-├── azure-bicep-specialist.agent.md      # IaC generation & validation
-├── github-actions-engineer.agent.md     # CI/CD workflow authoring
-├── otel-frontend-engineer.agent.md      # Frontend observability
-├── security-reviewer.agent.md           # OWASP analysis & hardening
-├── performance-engineer.agent.md        # Load testing & benchmarks
-└── accessibility-specialist.agent.md    # WCAG compliance & a11y tests
-```
+5. **owasp-api-hardening** — After Feature 8
+6. **playwright-portal-testing** — After Feature 9
+7. **opentelemetry-custom-metrics** — After Feature 10
+8. **load-testing-k6** — After Feature 11
+9. **bicep-deployment-patterns** — After production deployment
 
 ---
 
-## Existing Skills to Document Better
+## Proficiency Summary
 
-### FastEndpoints Quirks (save the next team hours)
-- `SendAsync` is an extension on `HttpResponse`, not on the endpoint base class
-- `WriteAsJsonAsync` overrides `ContentType` — must pass explicit content type parameter
-- `UseProblemDetails()` returns `application/problem+json`, not `application/json`
-- 405 Method Not Allowed is NOT auto-generated — unmatched methods return 404
-- EmptyBodyPreProcessor must skip GET/HEAD/OPTIONS methods
-
-### Fluent UI v9 Token Cheat Sheet
-- Brand blue: `tokens.colorBrandBackground` (not `#0078d4`)
-- Dark sidebar: `tokens.colorNeutralBackground6` (not `#1b1a19`)
-- Hover state: `tokens.colorBrandBackgroundHover`
-- Standard spacing: `tokens.spacingHorizontalL` = 16px, `tokens.spacingHorizontalXXL` = 24px
-- All styling via `makeStyles()` — never inline `style` props
-
-### dotnet test Output Capture
-- Use `script -q -c 'TERM=dumb dotnet test ...' /tmp/output.txt` to capture output
-- Plain `TERM=dumb` with pipe/tee/grep fails due to ANSI code stripping
-- Alternative: `--logger "trx"` for machine-readable XML output
+| Domain | Level | Evidence |
+|--------|-------|---------|
+| Spec Kit Pipeline | Expert | 7 features through full pipeline |
+| C# / .NET 10 | Expert | 308 tests, async-first, DI patterns |
+| FastEndpoints | Expert | 8 endpoints, validators, middleware |
+| Redis (StackExchange) | Expert | Optimistic locking, TTL, connection management |
+| xUnit Testing | Expert | Unit + contract + integration patterns |
+| React / TypeScript | Intermediate | 25 tests, polling hooks, Fluent UI components |
+| Fluent UI v9 | Intermediate | Token-based theming, 7 component types |
+| Azure Functions | Intermediate | Event handlers, idempotency, resilience |
+| Bicep / IaC | Intermediate | Modular templates, cost discipline |
+| GitHub Actions | Intermediate | Multi-job CI with spec-first gate |
+| Security (OWASP) | Gap | No hardening, no pen testing |
+| Playwright / E2E | Gap | No browser tests exist |
+| OpenTelemetry (custom) | Gap | Using defaults only, no custom metrics |
+| Performance Testing | Gap | No load tests, no benchmarks |
+| Accessibility (WCAG) | Gap | No audit, basic ARIA only |

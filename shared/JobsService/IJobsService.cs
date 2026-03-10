@@ -64,4 +64,27 @@ public interface IJobsService
     Task<bool> TryDeleteAsync(
         Guid jobId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns a paginated list of jobs, sorted by <see cref="Models.JobRecord.CreatedAt"/> descending.
+    /// </summary>
+    /// <param name="page">1-based page number.</param>
+    /// <param name="pageSize">Number of items per page (1–100).</param>
+    /// <param name="stateFilter">Optional state filter; <c>null</c> returns all states.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A tuple of the page items and the total matching count (before pagination).</returns>
+    Task<(IReadOnlyList<JobRecord> Items, int TotalCount)> ListJobsAsync(
+        int page,
+        int pageSize,
+        string? stateFilter,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the count of jobs grouped by <see cref="Models.JobState"/>.
+    /// All four states are always present in the result, even if zero.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Dictionary mapping each <see cref="Models.JobState"/> to its count.</returns>
+    Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
+        CancellationToken cancellationToken = default);
 }
