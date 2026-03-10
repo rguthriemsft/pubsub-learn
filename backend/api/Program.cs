@@ -61,26 +61,24 @@ builder.Services.SwaggerDocument(o =>
 // Jobs Service — use mock until real Redis/SQL infrastructure is connected
 builder.Services.AddScoped<IJobsService, MockJobsService>();
 
-// Event Grid publisher — fail fast in non-dev if endpoint is not configured
-builder.Services.AddSingleton<IEventGridPublisher, EventGridPublisher>(sp =>
+// Event Grid publisher — use local stub when no endpoint is configured
+var eventGridEndpoint = builder.Configuration["EventGrid:TopicEndpoint"];
+if (string.IsNullOrWhiteSpace(eventGridEndpoint))
 {
-    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"];
-    var key = builder.Configuration["EventGrid:TopicKey"];
-    if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(key))
+    builder.Services.AddSingleton<IEventGridPublisher, LocalEventGridPublisher>();
+}
+else
+{
+    var key = builder.Configuration["EventGrid:TopicKey"]
+        ?? throw new InvalidOperationException("EventGrid:TopicKey is required when TopicEndpoint is configured.");
+    builder.Services.AddSingleton<IEventGridPublisher>(sp =>
     {
-        if (!builder.Environment.IsDevelopment())
-        {
-            throw new InvalidOperationException(
-                "EventGrid:TopicEndpoint and EventGrid:TopicKey must be configured in non-development environments.");
-        }
-        endpoint = "https://localhost";
-        key = "not-configured";
-    }
-    var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
-        new Uri(endpoint),
-        new Azure.AzureKeyCredential(key));
-    return new EventGridPublisher(client);
-});
+        var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
+            new Uri(eventGridEndpoint),
+            new Azure.AzureKeyCredential(key));
+        return new EventGridPublisher(client);
+    });
+}
 
 // Suppress X-Powered-By header
 builder.WebHost.ConfigureKestrel(options =>
