@@ -9,7 +9,8 @@ var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
     .WithReference(redis)
     .WithReference(sql)
     .WaitFor(redis)
-    .WaitFor(sql);
+    .WaitFor(sql)
+    .WithExternalHttpEndpoints();
 
 var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers")
     .WithReference(redis)
@@ -17,12 +18,10 @@ var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers
     .WaitFor(redis)
     .WaitFor(sql);
 
-var portalPath = Path.GetFullPath(Path.Combine(Projects.PortalJobSystem_AppHost.ProjectPath, "..", "..", "portal"));
-
-builder.AddNpmApp("portal", portalPath, "dev")
+builder.AddViteApp("portal", "../../portal")
+    .WithNpm()
     .WithReference(api)
     .WaitFor(api)
-    .WithHttpEndpoint(port: 5173, env: "PORT")
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();

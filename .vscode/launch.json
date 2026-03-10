@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Aspire AppHost",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/aspire/AppHost/PortalJobSystem.AppHost.csproj"
+    },
+    {
+      "name": "Debug API Only",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/backend/api/FileOperationsApi.csproj"
+    },
+    {
+      "name": "Debug Workers Only",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/backend/workers/PortalJobSystem.Workers.csproj"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full Stack (API + Workers)",
+      "configurations": ["Debug API Only", "Debug Workers Only"]
+    }
+  ]
+}
