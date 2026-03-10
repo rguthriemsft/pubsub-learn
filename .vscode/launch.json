@@ -15,6 +15,11 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ENVIRONMENT": "Development",
         "DOTNET_ASPIRE_SHOW_DASHBOARD_RESOURCES": "true"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "http://localhost:5173",
+        "uriFormat": "http://localhost:5173"
       }
     },
     {
