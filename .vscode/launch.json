@@ -18,8 +18,8 @@
       },
       "serverReadyAction": {
         "action": "openExternally",
-        "pattern": "http://localhost:5173",
-        "uriFormat": "http://localhost:5173"
+        "pattern": "Login to the dashboard at (https?://\\S+)",
+        "uriFormat": "%s"
       }
     },
     {
