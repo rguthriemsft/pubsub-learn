@@ -8,6 +8,7 @@ using FileOperationsApi.Middleware;
 using FileOperationsApi.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using PortalJobSystem.JobsService;
+using PortalJobSystem.JobsService.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,8 +59,8 @@ builder.Services.SwaggerDocument(o =>
     };
 });
 
-// Jobs Service — use mock until real Redis/SQL infrastructure is connected
-builder.Services.AddScoped<IJobsService, MockJobsService>();
+// Jobs Service — Redis + SQL backed state management
+builder.Services.AddJobsService(builder.Configuration);
 
 // Event Grid publisher — use local stub when no endpoint is configured
 var eventGridEndpoint = builder.Configuration["EventGrid:TopicEndpoint"];

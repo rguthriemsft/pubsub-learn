@@ -129,21 +129,95 @@ internal sealed class JobsService : IJobsService
     }
 
     /// <inheritdoc />
-    public Task<(IReadOnlyList<JobRecord> Items, int TotalCount)> ListJobsAsync(
+    public async Task<(IReadOnlyList<JobRecord> Items, int TotalCount)> ListJobsAsync(
         int page,
         int pageSize,
         string? stateFilter,
         CancellationToken cancellationToken = default)
     {
-        // TODO: Implement with Redis SCAN + SQL fallback when infrastructure supports listing.
-        throw new NotImplementedException("ListJobsAsync requires Redis SCAN or SQL listing support not yet implemented.");
+        _logger.LogInformation("Listing jobs: page={Page}, pageSize={PageSize}, stateFilter={StateFilter}",
+            page, pageSize, stateFilter);
+
+        List<JobRecord> allJobs;
+
+        try
+        {
+            allJobs = await _redis.GetAllAsync(cancellationToken);
+        }
+        catch (RedisConnectionException ex)
+        {
+            _logger.LogError(ex, "Redis connection failed during ListJobsAsync");
+            return ([], 0);
+        }
+        catch (RedisTimeoutException ex)
+        {
+            _logger.LogError(ex, "Redis timeout during ListJobsAsync");
+            return ([], 0);
+        }
+
+        IEnumerable<JobRecord> filtered = allJobs;
+
+        if (!string.IsNullOrWhiteSpace(stateFilter)
+            && Enum.TryParse<JobState>(stateFilter, ignoreCase: false, out var parsedState))
+        {
+            filtered = filtered.Where(j => j.State == parsedState);
+        }
+
+        var sorted = filtered
+            .OrderByDescending(j => j.CreatedAt)
+            .ToList();
+
+        var totalCount = sorted.Count;
+        var items = sorted
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        _logger.LogInformation("ListJobsAsync returned {Count} items out of {Total} total", items.Count, totalCount);
+        return (items, totalCount);
     }
 
     /// <inheritdoc />
-    public Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
+    public async Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
         CancellationToken cancellationToken = default)
     {
-        // TODO: Implement with Redis aggregation or SQL COUNT when infrastructure supports it.
-        throw new NotImplementedException("GetJobCountsByStateAsync requires Redis or SQL aggregation support not yet implemented.");
+        _logger.LogInformation("Getting job counts by state");
+
+        var counts = new Dictionary<JobState, int>
+        {
+            [JobState.Submitted] = 0,
+            [JobState.Processing] = 0,
+            [JobState.Completed] = 0,
+            [JobState.Failed] = 0
+        };
+
+        List<JobRecord> allJobs;
+
+        try
+        {
+            allJobs = await _redis.GetAllAsync(cancellationToken);
+        }
+        catch (RedisConnectionException ex)
+        {
+            _logger.LogError(ex, "Redis connection failed during GetJobCountsByStateAsync");
+            return counts;
+        }
+        catch (RedisTimeoutException ex)
+        {
+            _logger.LogError(ex, "Redis timeout during GetJobCountsByStateAsync");
+            return counts;
+        }
+
+        foreach (var job in allJobs)
+        {
+            counts[job.State]++;
+        }
+
+        _logger.LogInformation(
+            "Job counts — Submitted={Submitted}, Processing={Processing}, Completed={Completed}, Failed={Failed}",
+            counts[JobState.Submitted], counts[JobState.Processing],
+            counts[JobState.Completed], counts[JobState.Failed]);
+
+        return counts;
     }
 }

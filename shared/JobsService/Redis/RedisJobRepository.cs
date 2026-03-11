@@ -170,6 +170,34 @@ internal sealed class RedisJobRepository
     }
 
     /// <summary>
+    /// Scans Redis for all job keys and returns the corresponding records.
+    /// Uses SCAN (cursor-based) to avoid blocking the server.
+    /// </summary>
+    internal async Task<List<JobRecord>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var db = _multiplexer.GetDatabase();
+        var server = _multiplexer.GetServers().First(s => s.IsConnected);
+        var pattern = $"{RedisConstants.RedisKeyPrefix}*";
+
+        var records = new List<JobRecord>();
+
+        await foreach (var key in server.KeysAsync(database: db.Database, pattern: pattern, pageSize: 250))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var entries = await db.HashGetAllAsync(key);
+            if (entries.Length == 0)
+                continue;
+
+            records.Add(MapToJobRecord(entries));
+        }
+
+        return records;
+    }
+
+    /// <summary>
     /// Maps Redis Hash entries to a <see cref="JobRecord"/>.
     /// </summary>
     internal static JobRecord MapToJobRecord(HashEntry[] entries)
