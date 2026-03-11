@@ -3,8 +3,11 @@ var builder = DistributedApplication.CreateBuilder(args);
 var redis = builder.AddRedis("redis")
     .WithoutHttpsCertificate();
 
+var creationSql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SqlScripts", "init-jobs-table.sql"));
+
 var sql = builder.AddSqlServer("sql")
-    .AddDatabase("portaldb");
+    .AddDatabase("SqlDatabase", "portaldb")
+    .WithCreationScript(creationSql);
 
 var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
     .WithReference(redis)

@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\backend\workers\PortalJobSystem.Workers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\infra\sql\init-jobs-table.sql" Link="SqlScripts\init-jobs-table.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
