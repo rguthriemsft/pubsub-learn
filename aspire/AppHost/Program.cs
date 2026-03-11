@@ -9,6 +9,11 @@ var sql = builder.AddSqlServer("sql")
     .AddDatabase("SqlDatabase", "portaldb")
     .WithCreationScript(creationSql);
 
+var storage = builder.AddAzureStorage("storage")
+    .RunAsEmulator();
+
+var blobs = storage.AddBlobs("AzureWebJobsStorage");
+
 var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
     .WithReference(redis)
     .WithReference(sql)
@@ -20,8 +25,10 @@ var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
 var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers")
     .WithReference(redis)
     .WithReference(sql)
+    .WithReference(blobs)
     .WaitFor(redis)
-    .WaitFor(sql);
+    .WaitFor(sql)
+    .WaitFor(storage);
 
 builder.AddViteApp("portal", "../../portal")
     .WithNpm()
