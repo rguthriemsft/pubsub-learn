@@ -14,11 +14,11 @@ namespace FileOperations.Contract.Tests;
 /// <summary>
 /// Contract tests for POST /api/files/delete verifying spec §10.1 success path.
 /// </summary>
-public class DeleteEndpointContractTests : IClassFixture<WebApplicationFactory<Program>>
+public class DeleteEndpointContractTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
-    public DeleteEndpointContractTests(WebApplicationFactory<Program> factory)
+    public DeleteEndpointContractTests(TestApiFactory factory)
     {
         _factory = factory;
     }

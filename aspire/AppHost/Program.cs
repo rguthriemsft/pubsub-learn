@@ -30,6 +30,11 @@ var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers
     .WaitFor(sql)
     .WaitFor(storage);
 
+// Azure Functions host always runs on 7071 locally (separate from the Aspire-managed worker gRPC port)
+api.WithEnvironment("EventGrid__WebhookUrl",
+    "http://localhost:7071/runtime/webhooks/EventGrid?functionName=FileOperationFunction");
+api.WaitFor(workers);
+
 builder.AddViteApp("portal", "../../portal")
     .WithNpm()
     .WithReference(api)

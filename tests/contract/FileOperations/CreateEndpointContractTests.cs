@@ -14,11 +14,11 @@ namespace FileOperations.Contract.Tests;
 /// <summary>
 /// Contract tests for POST /api/files/create verifying spec §10.1 and §10.19 success paths.
 /// </summary>
-public class CreateEndpointContractTests : IClassFixture<WebApplicationFactory<Program>>
+public class CreateEndpointContractTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
-    public CreateEndpointContractTests(WebApplicationFactory<Program> factory)
+    public CreateEndpointContractTests(TestApiFactory factory)
     {
         _factory = factory;
     }

@@ -16,11 +16,11 @@ namespace FileOperations.Contract.Tests;
 /// and §10.6 (EventGrid failure → cleanup job, 500).
 /// Uses MoveEndpoint as representative — all endpoints share the same pattern.
 /// </summary>
-public class MoveEndpointFailurePathTests : IClassFixture<WebApplicationFactory<Program>>
+public class MoveEndpointFailurePathTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
-    public MoveEndpointFailurePathTests(WebApplicationFactory<Program> factory)
+    public MoveEndpointFailurePathTests(TestApiFactory factory)
     {
         _factory = factory;
     }

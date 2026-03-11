@@ -12,9 +12,9 @@ namespace FileOperations.Contract.Tests;
 /// Contract tests for security hardening: verifies security response headers
 /// and rate limiting behaviour per the security-hardening spec.
 /// </summary>
-public class SecurityHardeningContractTests : IClassFixture<WebApplicationFactory<Program>>
+public class SecurityHardeningContractTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
     /// <summary>Expected security headers and their values.</summary>
     private static readonly (string Header, string Value)[] SecurityHeaders =
@@ -26,7 +26,7 @@ public class SecurityHardeningContractTests : IClassFixture<WebApplicationFactor
         ("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     ];
 
-    public SecurityHardeningContractTests(WebApplicationFactory<Program> factory)
+    public SecurityHardeningContractTests(TestApiFactory factory)
     {
         _factory = factory;
     }
