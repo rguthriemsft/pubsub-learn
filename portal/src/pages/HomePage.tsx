@@ -109,6 +109,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             onKeyDown={(e) => handleCardKeyDown(e, op.id)}
             role="button"
             tabIndex={0}
+            aria-label={`${op.label}: ${op.description}`}
           >
             <CardHeader
               image={op.icon}

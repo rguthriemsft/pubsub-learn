@@ -29,7 +29,7 @@ export function Breadcrumb({ segments }: BreadcrumbProps) {
           <BreadcrumbButton current={segments.length === 0}>Home</BreadcrumbButton>
         </BreadcrumbItem>
         {segments.map((segment, i) => (
-          <BreadcrumbItem key={`${segment}-${i}`}>
+          <BreadcrumbItem key={segments.slice(0, i + 1).join('/')}>
             <BreadcrumbDivider />
             <BreadcrumbButton current={i === segments.length - 1}>
               {segment}
