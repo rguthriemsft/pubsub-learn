@@ -143,7 +143,7 @@ Open these tabs before the demo starts:
 
 **Try a request**: POST /api/files/create with `{"path": "/demo/test.txt"}` — show the 202 response.
 
-**Key point**: *"Every endpoint has contract tests that verify the HTTP status codes, response shapes, and validation errors match the spec. 308 .NET tests, all passing."*
+**Key point**: *"Every endpoint has contract tests that verify the HTTP status codes, response shapes, and validation errors match the spec. 331 .NET tests, all passing."*
 
 ### Act 6: The Aspire Dashboard — Observability (3 min)
 
@@ -184,7 +184,7 @@ Open these tabs before the demo starts:
 dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 ```
 
-> *"383 tests across 5 test suites: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), Vitest for the portal, and Playwright E2E for full user workflows."*
+> *"385 tests across 5 test suites: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), Vitest for the portal, and Playwright E2E for full user workflows."*
 
 **Show a test file** — open `tests/contract/FileOperations/ListJobsEndpointContractTests.cs`:
 - *"Contract tests use WebApplicationFactory — the real API pipeline with mocked dependencies. They test HTTP status codes, response shapes, headers, content types. Every endpoint has them."*
@@ -211,7 +211,7 @@ dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 
 **Show**: `docs/next-features.md` briefly — the priority order.
 
-**Close with**: *"Spec-driven development with Spec Kit and Squad isn't just about AI writing code. It's about humans defining intent through specifications, AI implementing against those specifications, and automated safeguards ensuring nobody takes shortcuts. The data from this project proves it works — 2.5 hours per feature, 333 tests, zero regressions."*
+**Close with**: *"Spec-driven development with Spec Kit and Squad isn't just about AI writing code. It's about humans defining intent through specifications, AI implementing against those specifications, and automated safeguards ensuring nobody takes shortcuts. The data from this project proves it works — 2.5 hours per feature, 385 tests, zero regressions."*
 
 ---
 
