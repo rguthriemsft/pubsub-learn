@@ -11,6 +11,7 @@ var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
     .WithReference(sql)
     .WaitFor(redis)
     .WaitFor(sql)
+    .WithEndpoint("https", e => e.Port = 7031)
     .WithExternalHttpEndpoints();
 
 var workers = builder.AddProject<Projects.PortalJobSystem_Workers>("file-workers")
@@ -23,6 +24,7 @@ builder.AddViteApp("portal", "../../portal")
     .WithNpm()
     .WithReference(api)
     .WaitFor(api)
+    .WithEndpoint("http", e => e.Port = 5173)
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();
