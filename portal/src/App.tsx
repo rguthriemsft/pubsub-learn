@@ -59,7 +59,7 @@ function App() {
       <div className={styles.body}>
         <Sidebar activePage={activePage} onNavigate={setActivePage} />
         <main className={styles.main}>
-          <ErrorBoundary>{renderPage()}</ErrorBoundary>
+          <ErrorBoundary key={activePage}>{renderPage()}</ErrorBoundary>
         </main>
       </div>
     </div>

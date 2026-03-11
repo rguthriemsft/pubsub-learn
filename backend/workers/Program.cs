@@ -23,14 +23,30 @@ builder.Services.AddOpenTelemetry()
 // Jobs Service — shared library for state management via Redis/SQL
 builder.Services.AddJobsService(builder.Configuration);
 
-// Event Grid publisher — worker-local implementation
+// Event Grid publisher — fail fast if misconfigured in non-development environments
+var eventGridEndpoint = builder.Configuration["EventGrid:TopicEndpoint"];
+var eventGridKey = builder.Configuration["EventGrid:TopicKey"];
+var isDevelopment = builder.Configuration["AZURE_FUNCTIONS_ENVIRONMENT"] == "Development";
+
+if (string.IsNullOrWhiteSpace(eventGridEndpoint) || string.IsNullOrWhiteSpace(eventGridKey))
+{
+    if (!isDevelopment)
+    {
+        throw new InvalidOperationException(
+            "EventGrid:TopicEndpoint and EventGrid:TopicKey are required in non-development environments. " +
+            "Configure these settings in your Azure Functions app configuration.");
+    }
+
+    // Development fallback — allows local dev without EventGrid
+    eventGridEndpoint ??= "https://localhost";
+    eventGridKey ??= "not-configured";
+}
+
 builder.Services.AddSingleton<IEventGridPublisher>(sp =>
 {
-    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"] ?? "https://localhost";
-    var key = builder.Configuration["EventGrid:TopicKey"] ?? "not-configured";
     var client = new EventGridPublisherClient(
-        new Uri(endpoint),
-        new Azure.AzureKeyCredential(key));
+        new Uri(eventGridEndpoint),
+        new Azure.AzureKeyCredential(eventGridKey));
     return new EventGridPublisher(client);
 });
 

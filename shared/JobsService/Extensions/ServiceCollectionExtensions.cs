@@ -44,11 +44,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IConnectionMultiplexer>(
             _ => ConnectionMultiplexer.Connect(redisConn));
 
-        services.AddSingleton(new RedisJobRepository.Options(ttlHours));
-        services.AddSingleton<RedisJobRepository>();
+        var redisOptions = new RedisJobRepository.Options(ttlHours);
+        services.AddSingleton(sp => new RedisJobRepository(
+            sp.GetRequiredService<IConnectionMultiplexer>(),
+            redisOptions));
 
-        services.AddSingleton(new SqlJobFallbackReader.Options(sqlConn));
-        services.AddSingleton<SqlJobFallbackReader>();
+        var sqlOptions = new SqlJobFallbackReader.Options(sqlConn);
+        services.AddSingleton(_ => new SqlJobFallbackReader(sqlOptions));
 
         services.AddScoped<IJobsService>(sp =>
             new JobsService(

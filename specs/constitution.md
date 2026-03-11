@@ -47,7 +47,7 @@ defined purpose and storage location.
 
 ### 2.4. Infrastructure Specifications
 
-- File: `specs/infrastructure.md` or directory `specs/infra/`
+- File: `specs/infra/spec.md` or directory `specs/infra/`
 - MUST define: Azure resources, SKU selections with cost
   justification, scaling assumptions, and deployment topology.
 - All Bicep templates MUST be derived from this specification.
@@ -332,7 +332,8 @@ pubsub-learn/
 ├── specs/                          # Specifications (source of truth)
 │   ├── constitution.md             # This document
 │   ├── system.md                   # System specification
-│   ├── infrastructure.md           # Infrastructure specification
+│   ├── infra/
+│   │   └── spec.md                 # Infrastructure specification
 │   ├── events/                     # Event specifications
 │   │   ├── job-created.md
 │   │   ├── job-started.md
@@ -345,7 +346,7 @@ pubsub-learn/
 │   ├── worker/                     # Worker feature specifications
 │   │   └── file-workers.spec.md
 │   └── portal/                     # Portal feature specifications
-│       └── portal-ui.spec.md
+│       └── spec.md
 ├── .github/
 │   └── agents/                     # Agent definitions
 ├── backend/

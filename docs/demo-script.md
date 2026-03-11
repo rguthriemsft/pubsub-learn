@@ -13,7 +13,9 @@
 ```bash
 cd /home/richard/projects/pubsub-learn
 
-# Pull Docker images first (Aspire has a 20-second timeout)
+# Pull Docker images first to avoid Aspire's container startup timeout.
+# Aspire DCP has a 20-second timeout for container readiness. Pre-pulling ensures
+# images are available before this timeout expires, preventing startup failures.
 docker pull redis:7.4
 docker pull mcr.microsoft.com/mssql/server:2022-latest
 docker pull mcr.microsoft.com/dotnet/aspire-dashboard:latest
@@ -35,7 +37,7 @@ dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 cd portal && npm test && cd ..
 ```
 
-**Expected**: 331 .NET tests + 25 Vitest tests + 27 Playwright E2E tests = 383 total, all passing.
+**Expected**: 331 .NET tests + 27 Vitest tests + 27 Playwright E2E tests = 385 total, all passing.
 
 ### 3. Start the System
 
@@ -50,17 +52,24 @@ cd portal && npm test && cd ..
 dotnet run --project aspire/AppHost
 ```
 
-Wait for all services to show as running. Note the URLs:
+**Wait 15-30 seconds** for all services to become healthy. The Aspire Dashboard will show each service's health status. Wait until all services show green checkmarks before proceeding.
+
+Note the URLs:
 - **Aspire Dashboard**: https://localhost:17275 (or the URL shown in output)
 - **Portal**: http://localhost:5173
-- **API**: http://localhost:5079 (proxied through portal)
+- **API**: https://localhost:7031
+
+**Note**: Ports are pinned in the AppHost configuration for consistent URLs across runs:
+- Portal: http://localhost:5173
+- API: https://localhost:7031
+- Aspire Dashboard: Check the URL shown in startup output (port varies)
 
 ### 4. Pre-Open Browser Tabs
 
 Open these tabs before the demo starts:
 1. Aspire Dashboard
 2. Portal (http://localhost:5173)
-3. API Swagger (http://localhost:5079/swagger)
+3. API Swagger (https://localhost:7031/swagger)
 4. VS Code with the project open
 
 ---
@@ -122,7 +131,7 @@ Open these tabs before the demo starts:
 
 ### Act 5: The API — Swagger (2 min)
 
-**Switch to Swagger tab (http://localhost:5079/swagger)**
+**Switch to Swagger tab (https://localhost:7031/swagger)**
 
 > *"Seven endpoints, all following the FastEndpoints REPR pattern — Request, Endpoint, Response. Each endpoint is its own class, its own file, its own validator."*
 
@@ -134,7 +143,7 @@ Open these tabs before the demo starts:
 
 **Try a request**: POST /api/files/create with `{"path": "/demo/test.txt"}` — show the 202 response.
 
-**Key point**: *"Every endpoint has contract tests that verify the HTTP status codes, response shapes, and validation errors match the spec. 308 .NET tests, all passing."*
+**Key point**: *"Every endpoint has contract tests that verify the HTTP status codes, response shapes, and validation errors match the spec. 331 .NET tests, all passing."*
 
 ### Act 6: The Aspire Dashboard — Observability (3 min)
 
@@ -175,7 +184,7 @@ Open these tabs before the demo starts:
 dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 ```
 
-> *"383 tests across 5 test suites: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), Vitest for the portal, and Playwright E2E for full user workflows."*
+> *"385 tests across 5 test suites: unit tests for business logic, contract tests for API endpoints, integration tests for Redis/SQL (need Docker), Vitest for the portal, and Playwright E2E for full user workflows."*
 
 **Show a test file** — open `tests/contract/FileOperations/ListJobsEndpointContractTests.cs`:
 - *"Contract tests use WebApplicationFactory — the real API pipeline with mocked dependencies. They test HTTP status codes, response shapes, headers, content types. Every endpoint has them."*
@@ -202,7 +211,7 @@ dotnet test --filter "FullyQualifiedName!~Integration" --nologo -v q
 
 **Show**: `docs/next-features.md` briefly — the priority order.
 
-**Close with**: *"Spec-driven development with Spec Kit and Squad isn't just about AI writing code. It's about humans defining intent through specifications, AI implementing against those specifications, and automated safeguards ensuring nobody takes shortcuts. The data from this project proves it works — 2.5 hours per feature, 333 tests, zero regressions."*
+**Close with**: *"Spec-driven development with Spec Kit and Squad isn't just about AI writing code. It's about humans defining intent through specifications, AI implementing against those specifications, and automated safeguards ensuring nobody takes shortcuts. The data from this project proves it works — 2.5 hours per feature, 385 tests, zero regressions."*
 
 ---
 
@@ -418,8 +427,8 @@ docker pull mcr.microsoft.com/dotnet/aspire-dashboard:latest
 ```bash
 # Check Vite is running
 cd portal && npm run dev
-# Check API proxy is working
-curl http://localhost:5079/swagger
+# Check API is accessible
+curl https://localhost:7031/swagger -k
 ```
 
 ### Tests fail with "connection refused"

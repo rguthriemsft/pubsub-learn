@@ -14,11 +14,11 @@ namespace FileOperations.Contract.Tests;
 /// <summary>
 /// Contract tests for GET /api/jobs/{id}/status verifying all acceptance scenarios (spec §10).
 /// </summary>
-public class JobStatusEndpointContractTests : IClassFixture<WebApplicationFactory<Program>>
+public class JobStatusEndpointContractTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
-    public JobStatusEndpointContractTests(WebApplicationFactory<Program> factory)
+    public JobStatusEndpointContractTests(TestApiFactory factory)
     {
         _factory = factory;
     }

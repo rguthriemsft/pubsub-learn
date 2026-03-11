@@ -16,9 +16,9 @@ namespace FileOperations.Contract.Tests;
 /// Contract tests for HTTP protocol compliance per spec §10.7, §10.9–§10.12.
 /// Tests 415, 405, malformed JSON, empty body, and Content-Type on responses.
 /// </summary>
-public class HttpProtocolComplianceTests : IClassFixture<WebApplicationFactory<Program>>
+public class HttpProtocolComplianceTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
     private static readonly string[] AllEndpoints =
     [
@@ -28,7 +28,7 @@ public class HttpProtocolComplianceTests : IClassFixture<WebApplicationFactory<P
         "/api/files/delete"
     ];
 
-    public HttpProtocolComplianceTests(WebApplicationFactory<Program> factory)
+    public HttpProtocolComplianceTests(TestApiFactory factory)
     {
         _factory = factory;
     }

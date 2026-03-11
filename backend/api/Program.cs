@@ -8,6 +8,7 @@ using FileOperationsApi.Middleware;
 using FileOperationsApi.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using PortalJobSystem.JobsService;
+using PortalJobSystem.JobsService.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,17 +59,31 @@ builder.Services.SwaggerDocument(o =>
     };
 });
 
-// Jobs Service — use mock until real Redis/SQL infrastructure is connected
-builder.Services.AddScoped<IJobsService, MockJobsService>();
+// Jobs Service — Redis + SQL backed state management
+builder.Services.AddJobsService(builder.Configuration);
 
-// Event Grid publisher — use local stub when no endpoint is configured
+// Event Grid publisher — priority: Webhook (local dev via Aspire) > Real EventGrid > Local stub
 var eventGridEndpoint = builder.Configuration["EventGrid:TopicEndpoint"];
-if (string.IsNullOrWhiteSpace(eventGridEndpoint))
+var webhookUrl = builder.Configuration["EventGrid:WebhookUrl"];
+
+if (!string.IsNullOrWhiteSpace(webhookUrl))
 {
-    builder.Services.AddSingleton<IEventGridPublisher, LocalEventGridPublisher>();
+    // Webhook delivery for local development (set by Aspire AppHost)
+    builder.Services.AddHttpClient(nameof(WebhookEventGridPublisher), client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(10);
+    });
+    builder.Services.AddSingleton<IEventGridPublisher>(sp =>
+    {
+        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+        var httpClient = httpClientFactory.CreateClient(nameof(WebhookEventGridPublisher));
+        var logger = sp.GetRequiredService<ILogger<WebhookEventGridPublisher>>();
+        return new WebhookEventGridPublisher(httpClient, webhookUrl, logger);
+    });
 }
-else
+else if (!string.IsNullOrWhiteSpace(eventGridEndpoint))
 {
+    // Real Azure Event Grid topic (production / Azure deployment)
     var key = builder.Configuration["EventGrid:TopicKey"]
         ?? throw new InvalidOperationException("EventGrid:TopicKey is required when TopicEndpoint is configured.");
     builder.Services.AddSingleton<IEventGridPublisher>(sp =>
@@ -78,6 +93,11 @@ else
             new Azure.AzureKeyCredential(key));
         return new EventGridPublisher(client);
     });
+}
+else
+{
+    // Local stub — logs events only
+    builder.Services.AddSingleton<IEventGridPublisher, LocalEventGridPublisher>();
 }
 
 // Suppress X-Powered-By header

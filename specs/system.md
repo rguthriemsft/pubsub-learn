@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-03-02
+**Last Updated**: 2026-03-11
 **Governs**: All feature, event, and infrastructure specifications
 
 ---
@@ -417,11 +417,13 @@ Detailed contracts are defined in feature specifications under
 | `/api/files/upload`     | POST   | Upload a file                 | 202 Accepted |
 | `/api/files/delete`     | POST   | Delete a file or folder       | 202 Accepted |
 
-### Status Endpoint
+### Status and Monitoring Endpoints
 
 | Endpoint                  | Method | Purpose                     | Response |
 | ------------------------- | ------ | --------------------------- | -------- |
 | `/api/jobs/{id}/status`   | GET    | Retrieve current job status | 200 OK / 404 Not Found |
+| `/api/jobs`               | GET    | List recent jobs with pagination | 200 OK |
+| `/api/files/status`       | GET    | System status including job counts, uptime, environment info | 200 OK |
 
 All operation endpoints return 400 Bad Request for validation
 failures and 500 Internal Server Error for infrastructure failures.
@@ -453,7 +455,7 @@ amendment.
 | Document                         | Location                            |
 | -------------------------------- | ----------------------------------- |
 | Engineering Constitution         | `specs/constitution.md`             |
-| Infrastructure Specification     | `specs/infrastructure.md`           |
+| Infrastructure Specification     | `specs/infra/spec.md`               |
 | Event: JobCreated                | `specs/events/job-created.md`       |
 | Event: JobStarted                | `specs/events/job-started.md`       |
 | Event: JobCompleted              | `specs/events/job-completed.md`     |
@@ -462,13 +464,13 @@ amendment.
 | Feature: Job Status API          | `specs/api/job-status.spec.md`      |
 | Feature: Jobs Service            | `specs/api/jobs-service.spec.md`    |
 | Feature: File Operation Workers  | `specs/worker/file-workers.spec.md` |
-| Feature: Portal UI               | `specs/portal/portal-ui.spec.md`    |
+| Feature: Portal UI               | `specs/portal/spec.md`              |
 | Learning Plan                    | `docs/learning-plan.md`            |
 
 Documents not yet created: Infrastructure Specification
-(`specs/infrastructure.md`), Job Status API
+(`specs/infra/spec.md`), Job Status API
 (`specs/api/job-status.spec.md`), Jobs Service
 (`specs/api/jobs-service.spec.md`), File Operation Workers
 (`specs/worker/file-workers.spec.md`), and Portal UI
-(`specs/portal/portal-ui.spec.md`). These MUST be authored before
+(`specs/portal/spec.md`). These MUST be authored before
 implementation of the referencing features.

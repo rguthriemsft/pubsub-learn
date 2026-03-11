@@ -11,11 +11,11 @@ namespace FileOperations.Contract.Tests;
 /// <summary>
 /// Contract tests for health check endpoints per observability/telemetry.spec.md §4.
 /// </summary>
-public class HealthCheckContractTests : IClassFixture<WebApplicationFactory<Program>>
+public class HealthCheckContractTests : IClassFixture<TestApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestApiFactory _factory;
 
-    public HealthCheckContractTests(WebApplicationFactory<Program> factory)
+    public HealthCheckContractTests(TestApiFactory factory)
     {
         _factory = factory;
     }

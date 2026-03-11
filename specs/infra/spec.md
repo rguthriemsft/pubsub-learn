@@ -78,9 +78,11 @@ infra/
     ├── appservice.bicep       # App Service Plan + Web App
     ├── functions.bicep        # Function App + Storage
     ├── storage.bicep          # General-purpose Storage Account
-    ├── staticwebapp.bicep     # Static Web App for Portal
+    ├── staticwebapp.bicep     # Static Web App for Portal (PLANNED, not yet implemented)
     └── identity.bicep         # User-Assigned Managed Identity
 ```
+
+> **Note**: The `staticwebapp.bicep` module is planned for future implementation but has been deferred. The Portal UI is currently developed and tested locally via Aspire orchestration. Static Web App deployment will be added in a later sprint when production hosting requirements are defined.
 
 ## Parameter Contracts
 

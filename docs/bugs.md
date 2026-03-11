@@ -125,6 +125,24 @@
 **Impact**: Misleading uptime metric that resets frequently.
 **Fix**: Consider using a persistent uptime counter or removing the field.
 
+### ~~NEW-B001: Workers EventGrid fail-fast — hardcoded fallback still present~~ ✅ FIXED
+**File**: `backend/workers/Program.cs`
+**Description**: Workers still used hardcoded "not-configured" fallback for EventGrid configuration. Jobs failed silently with no error indication when EventGrid was misconfigured.
+**Impact**: Jobs stuck in "Submitted" state forever with no error indication in worker layer.
+**Resolution**: Applied same fail-fast pattern as API — throws InvalidOperationException in non-development environments when EventGrid config is missing.
+
+### NEW-B002: JobsService.ListJobsAsync throws NotImplementedException
+**File**: `shared/JobsService/JobsService.cs`
+**Description**: The method `ListJobsAsync` is not implemented — throws NotImplementedException. Blocks production cutover.
+**Impact**: `/api/jobs` endpoint returns 500 errors; brownfield read operations feature cannot be deployed.
+**Fix**: Implement pagination logic using Redis SCAN with fallback to SQL query.
+
+### NEW-B003: JobsService.GetJobCountsByStateAsync throws NotImplementedException
+**File**: `shared/JobsService/JobsService.cs`
+**Description**: The method `GetJobCountsByStateAsync` is not implemented — throws NotImplementedException. Blocks production cutover.
+**Impact**: `/api/files/status` endpoint returns 500 errors for job count stats.
+**Fix**: Implement state counting logic using Redis and SQL aggregation.
+
 ---
 
 ## Low Priority / Polish
@@ -165,6 +183,24 @@
 **Impact**: Inconsistent spacing across browsers.
 **Fix**: Add minimal CSS reset for body margin/padding.
 
+### ~~NEW-F001: Breadcrumb key uses array index in composite~~ ✅ FIXED
+**File**: `portal/src/components/Breadcrumb.tsx`
+**Description**: Breadcrumb used array index as part of composite key pattern. Array indices as keys can cause stale UI updates.
+**Impact**: Potential stale breadcrumb display after rapid navigation.
+**Resolution**: Changed key to use full path (`segments.slice(0, i + 1).join('/')`) for guaranteed uniqueness.
+
+### ~~NEW-F002: HomePage cards lack aria-label for screen readers~~ ✅ FIXED
+**File**: `portal/src/pages/HomePage.tsx`
+**Description**: Interactive cards on HomePage did not include aria-label attributes for screen reader users.
+**Impact**: Poor accessibility for users relying on assistive technologies.
+**Resolution**: Added `aria-label={op.label}: ${op.description}` to each card component.
+
+### ~~NEW-F003: ErrorBoundary doesn't reset on route change~~ ✅ FIXED
+**File**: `portal/src/App.tsx`
+**Description**: ErrorBoundary component state was not reset when user navigated to a different route.
+**Impact**: User saw error screen even after navigating away from failed component.
+**Resolution**: Added `key={activePage}` to ErrorBoundary so it resets on route change.
+
 ---
 
 ## Bug Summary
@@ -173,11 +209,13 @@
 |----------|-------|-------|
 | Critical | 3 | 3 (BUG-001, BUG-002, BUG-003) |
 | High | 4 | 4 (BUG-004, BUG-005, BUG-006, BUG-007) |
-| Medium | 11 | 9 (BUG-008, BUG-010, BUG-011, BUG-012, BUG-015, BUG-016, BUG-017, BUG-018, BUG-023) |
-| Low | 6 | 5 (BUG-019, BUG-020, BUG-021, BUG-022, BUG-024) |
-| **Total** | **24** | **22** |
+| Medium | 14 | 10 (BUG-008, BUG-010, BUG-011, BUG-012, BUG-015, BUG-016, BUG-017, BUG-018, BUG-023, NEW-B001) |
+| Low | 9 | 8 (BUG-019, BUG-020, BUG-021, BUG-022, BUG-024, NEW-F001, NEW-F002, NEW-F003) |
+| **Total** | **30** | **26** |
 
 **Remaining**:
 - BUG-009 (health checks): Deferred — requires service-specific health check implementations
 - BUG-013 (delete type mismatch): Verified not a bug — frontend and backend both use `path`
 - BUG-014 (loading skeleton): Deferred — no data fetching on HomePage currently
+- NEW-B002 (ListJobsAsync NotImplemented): Deferred — requires Redis SCAN / SQL pagination implementation
+- NEW-B003 (GetJobCountsByStateAsync NotImplemented): Deferred — requires Redis/SQL aggregation implementation
