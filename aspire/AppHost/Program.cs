@@ -1,6 +1,7 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var redis = builder.AddRedis("redis");
+var redis = builder.AddRedis("redis")
+    .WithoutHttpsCertificate();
 
 var sql = builder.AddSqlServer("sql")
     .AddDatabase("portaldb");
