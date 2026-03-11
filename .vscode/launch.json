@@ -1,0 +1,60 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Aspire AppHost",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-apphost",
+      "program": "${workspaceFolder}/aspire/AppHost/bin/Debug/net10.0/PortalJobSystem.AppHost.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/aspire/AppHost",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "DOTNET_ASPIRE_SHOW_DASHBOARD_RESOURCES": "true"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Login to the dashboard at (https?://\\S+)",
+        "uriFormat": "%s"
+      }
+    },
+    {
+      "name": "Debug API Only",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-api",
+      "program": "${workspaceFolder}/backend/api/bin/Debug/net10.0/FileOperationsApi.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/backend/api",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    {
+      "name": "Debug Workers Only",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/backend/workers/bin/Debug/net10.0/PortalJobSystem.Workers.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/backend/workers",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full Stack (API + Workers)",
+      "configurations": ["Debug API Only", "Debug Workers Only"]
+    }
+  ]
+}

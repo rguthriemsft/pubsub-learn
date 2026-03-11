@@ -8,7 +8,7 @@ export default defineConfig({
       '/api': {
         target: process.env.services__file_operations_api__https__0 ||
                 process.env.services__file_operations_api__http__0 ||
-                'http://localhost:5079',
+                'https://localhost:7031',
         changeOrigin: true,
         secure: false,
       },

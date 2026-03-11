@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Azure.Messaging.EventGrid;
 using FastEndpoints;
+using FileOperationsApi.Diagnostics;
 using FileOperationsApi.Extensions;
 using FileOperationsApi.Models.Requests;
 using FileOperationsApi.Models.Responses;
@@ -18,6 +19,7 @@ public sealed class DeleteEndpoint : Endpoint<DeleteRequest, JobAcceptedResponse
     private readonly IJobsService _jobsService;
     private readonly IEventGridPublisher _eventGridPublisher;
     private readonly ILogger<DeleteEndpoint> _logger;
+    private readonly ApiMetrics _metrics;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DeleteEndpoint"/>.
@@ -25,11 +27,13 @@ public sealed class DeleteEndpoint : Endpoint<DeleteRequest, JobAcceptedResponse
     public DeleteEndpoint(
         IJobsService jobsService,
         IEventGridPublisher eventGridPublisher,
-        ILogger<DeleteEndpoint> logger)
+        ILogger<DeleteEndpoint> logger,
+        ApiMetrics metrics)
     {
         _jobsService = jobsService;
         _eventGridPublisher = eventGridPublisher;
         _logger = logger;
+        _metrics = metrics;
     }
 
     /// <inheritdoc />
@@ -51,6 +55,9 @@ public sealed class DeleteEndpoint : Endpoint<DeleteRequest, JobAcceptedResponse
     /// <inheritdoc />
     public override async Task HandleAsync(DeleteRequest req, CancellationToken ct)
     {
+        using var activity = ApiActivitySource.Source.StartActivity("ProcessFileOperation");
+        activity?.SetTag("operation.type", "delete");
+
         var stopwatch = Stopwatch.StartNew();
         var correlationId = HttpContext.GetCorrelationId();
         var parameters = new { path = req.Path };
@@ -93,6 +100,8 @@ public sealed class DeleteEndpoint : Endpoint<DeleteRequest, JobAcceptedResponse
         }
 
         stopwatch.Stop();
+        _metrics.RecordJobSubmitted("delete");
+        _metrics.RecordRequestDuration("/api/files/delete", stopwatch.ElapsedMilliseconds);
         _logger.LogInformation(
             "POST /api/files/delete completed — JobType={JobType}, JobId={JobId}, Duration={Duration}ms",
             "delete", jobId, stopwatch.ElapsedMilliseconds);

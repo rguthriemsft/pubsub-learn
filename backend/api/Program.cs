@@ -1,13 +1,28 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using FastEndpoints;
 using FastEndpoints.Swagger;
+using FileOperationsApi.Diagnostics;
+using FileOperationsApi.HealthChecks;
 using FileOperationsApi.Middleware;
 using FileOperationsApi.Services;
+using Microsoft.AspNetCore.RateLimiting;
 using PortalJobSystem.JobsService;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// Custom API metrics (spec: observability/telemetry.spec.md §3)
+builder.Services.AddSingleton<ApiMetrics>();
+
+// Register custom meter and activity source with OpenTelemetry
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddMeter(ApiMetrics.MeterName))
+    .WithTracing(tracing => tracing.AddSource(ApiActivitySource.Name));
+
+builder.Services.AddHealthChecks()
+    .AddCheck<JobsServiceHealthCheck>("jobs-service", tags: ["ready"]);
 
 builder.Services.AddCors(options =>
 {
@@ -46,34 +61,72 @@ builder.Services.SwaggerDocument(o =>
 // Jobs Service — use mock until real Redis/SQL infrastructure is connected
 builder.Services.AddScoped<IJobsService, MockJobsService>();
 
-// Event Grid publisher — fail fast in non-dev if endpoint is not configured
-builder.Services.AddSingleton<IEventGridPublisher, EventGridPublisher>(sp =>
+// Event Grid publisher — use local stub when no endpoint is configured
+var eventGridEndpoint = builder.Configuration["EventGrid:TopicEndpoint"];
+if (string.IsNullOrWhiteSpace(eventGridEndpoint))
 {
-    var endpoint = builder.Configuration["EventGrid:TopicEndpoint"];
-    var key = builder.Configuration["EventGrid:TopicKey"];
-    if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(key))
+    builder.Services.AddSingleton<IEventGridPublisher, LocalEventGridPublisher>();
+}
+else
+{
+    var key = builder.Configuration["EventGrid:TopicKey"]
+        ?? throw new InvalidOperationException("EventGrid:TopicKey is required when TopicEndpoint is configured.");
+    builder.Services.AddSingleton<IEventGridPublisher>(sp =>
     {
-        if (!builder.Environment.IsDevelopment())
-        {
-            throw new InvalidOperationException(
-                "EventGrid:TopicEndpoint and EventGrid:TopicKey must be configured in non-development environments.");
-        }
-        endpoint = "https://localhost";
-        key = "not-configured";
-    }
-    var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
-        new Uri(endpoint),
-        new Azure.AzureKeyCredential(key));
-    return new EventGridPublisher(client);
-});
+        var client = new Azure.Messaging.EventGrid.EventGridPublisherClient(
+            new Uri(eventGridEndpoint),
+            new Azure.AzureKeyCredential(key));
+        return new EventGridPublisher(client);
+    });
+}
 
 // Suppress X-Powered-By header
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB
+});
+
+// Rate limiting — fixed-window policy with config-driven limits
+var rateLimitSection = builder.Configuration.GetSection("RateLimiting");
+builder.Services.AddRateLimiter(options =>
+{
+    var healthPaths = new HashSet<string>(["/health", "/alive", "/health/redis", "/health/ready"], StringComparer.OrdinalIgnoreCase);
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        if (healthPaths.Contains(context.Request.Path.Value ?? string.Empty))
+        {
+            return RateLimitPartition.GetNoLimiter("health");
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitSection.GetValue("PermitLimit", 100),
+                Window = TimeSpan.FromSeconds(rateLimitSection.GetValue("WindowSeconds", 60)),
+                QueueLimit = rateLimitSection.GetValue("QueueLimit", 0)
+            });
+    });
+
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            type = "https://tools.ietf.org/html/rfc6585#section-4",
+            title = "Too Many Requests",
+            status = 429
+        }, cancellationToken);
+    };
 });
 
 var app = builder.Build();
+
+// Security headers — first in pipeline so every response is hardened (spec §security-hardening)
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 // Correlation ID middleware — extract from header or generate GUID (spec §6.2)
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -129,6 +182,8 @@ app.UseExceptionHandler(errorApp =>
         }
     });
 });
+
+app.UseRateLimiter();
 
 app.UseFastEndpoints(c =>
 {
