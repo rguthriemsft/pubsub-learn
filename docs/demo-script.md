@@ -460,6 +460,25 @@ docker pull mcr.microsoft.com/mssql/server:2022-latest
 DOTNET_hostBuilder__reloadConfigOnChange=false dotnet test --filter "FullyQualifiedName!~Integration"
 ```
 
+### Webhook validation handshake failed / timed out
+The Event Grid subscription creation sends a validation request to your Workers endpoint. Common causes:
+- **Tunnel not running**: Ensure `devtunnel host -p 7071 --allow-anonymous` is running in a separate terminal
+- **Workers not on port 7071**: Check that Aspire is running and Workers are listening on port 7071 (`curl http://localhost:7071`)
+- **Old/stale tunnel URL**: If you restarted the tunnel, the URL changes — use the new URL from the `devtunnel host` output
+- **Solution**: Test the tunnel with `curl <tunnel-url>` before creating the subscription. If curl times out, see "Tunnel connected but traffic not forwarding" below.
+
+### Tunnel connected but traffic not forwarding
+The tunnel host says "Ready to accept connections" but curl through the tunnel times out:
+- **Pre-created tunnels are unreliable**: Delete all tunnels with `devtunnel delete-all -f`
+- **Use ephemeral tunnels**: Run `devtunnel host -p 7071 --allow-anonymous` (creates and hosts in one step)
+- Ephemeral tunnels consistently forward traffic; persistent tunnels often fail to forward despite connecting to the relay
+
+### Jobs stuck in Submitted state
+Events are being published but not processed:
+- **Verify Event Grid subscription endpoint**: The endpoint must match the current tunnel URL
+- **Check tunnel URL changed**: If you restarted the tunnel, update the subscription with the new URL
+- **Test the full path**: `curl <tunnel-url>/runtime/webhooks/EventGrid?functionName=FileOperationFunction` should return a method-not-allowed error (it only accepts POST), not a timeout
+
 ---
 
 ## Event Grid Local Development
@@ -484,16 +503,28 @@ az eventgrid topic show --name portaljobs-dev -g pubsub --query "endpoint" -o ts
 az eventgrid topic key list --name portaljobs-dev -g pubsub --query "key1" -o tsv
 ```
 
-### Step 2: Configure API with User Secrets
+### Step 2: Configure User Secrets (API + Workers)
+
+Both the API and Workers need Event Grid credentials. The API publishes job-created events;
+the Workers publish job-started/completed/failed events back to the same topic.
 
 ```bash
+# API secrets
 cd backend/api
 dotnet user-secrets set "EventGrid:TopicEndpoint" "https://portaljobs-dev.westus3-1.eventgrid.azure.net/api/events"
 dotnet user-secrets set "EventGrid:TopicKey" "<your-key-from-step-1>"
+
+# Workers secrets (same values)
+cd ../workers
+dotnet user-secrets init   # only needed once — adds UserSecretsId to csproj
+dotnet user-secrets set "EventGrid:TopicEndpoint" "https://portaljobs-dev.westus3-1.eventgrid.azure.net/api/events"
+dotnet user-secrets set "EventGrid:TopicKey" "<your-key-from-step-1>"
+cd ../..
 ```
 
 When `EventGrid:TopicEndpoint` is set, the API uses the real `EventGridPublisher`.
 When empty/missing, it falls back to `LocalEventGridPublisher`.
+Workers fall back to `https://localhost` (which will fail with connection refused).
 
 ### Step 3: Install Dev Tunnel CLI
 
@@ -507,24 +538,51 @@ devtunnel login
 
 ### Step 4: Create a Tunnel for Azure Functions
 
+**Note:** We use an **ephemeral tunnel** (created and hosted in one command) rather than a persistent tunnel. Testing shows that pre-created tunnels (`devtunnel create` + `devtunnel port create` + `devtunnel host`) often connect to the relay service but don't forward traffic reliably. Ephemeral tunnels work consistently.
+
 ```bash
-# Create a persistent tunnel
-devtunnel create --allow-anonymous
-
-# Add port 7071 (Azure Functions default)
-devtunnel port create -p 7071
-
-# Start hosting the tunnel
-devtunnel host
+# Start an ephemeral tunnel (blocks — run in a separate terminal)
+devtunnel host -p 7071 --allow-anonymous
 ```
 
-Note the tunnel URL (e.g., `https://<tunnel-id>-7071.usw3.devtunnels.ms`).
+The tunnel URL will be printed in the output after the line **"Connect via browser:"**. Copy this URL — you'll need it in Step 6.
 
-### Step 5: Create Event Grid Subscription
+Example output:
+```
+Hosting port: 7071
+Connect via browser: https://abc123-7071.usw2.devtunnels.ms
+```
+
+The URL you need is: `https://abc123-7071.usw2.devtunnels.ms`
+
+### Step 5: Start Aspire (with Debugging)
+
+Open `aspire/AppHost` in VS Code and press **F5** (Start Debugging). This launches all services — API, Workers, Portal, Redis, Azurite — with the debugger attached. You can set breakpoints in Workers code (e.g., `FileOperationFunction.cs`) and they'll hit when events arrive.
+
+> **Alternative (no debugger):** If you don't need breakpoints, run from the terminal:
+> ```bash
+> dotnet run --project aspire/AppHost
+> ```
+
+Workers start on port 7071. **Keep Aspire running** — Workers must be live for Event Grid validation to succeed.
+
+### Step 6: Create Event Grid Subscription
+
+**Before creating the subscription**, verify Workers are reachable through the tunnel. This prevents "Webhook validation handshake failed" errors:
 
 ```bash
-TUNNEL_URL="https://<tunnel-id>-7071.usw3.devtunnels.ms"
+# Use the tunnel URL from Step 4
+TUNNEL_URL="https://abc123-7071.usw2.devtunnels.ms"
 
+# Test that the tunnel is forwarding traffic to Workers
+curl "$TUNNEL_URL"
+# Should return: "No function route found for /"
+# If curl times out, the tunnel is not forwarding traffic — see Troubleshooting below
+```
+
+If the curl succeeds, create the subscription:
+
+```bash
 az eventgrid event-subscription create \
   --name local-functions-sub \
   --source-resource-id $(az eventgrid topic show --name portaljobs-dev -g pubsub --query id -o tsv) \
@@ -532,18 +590,12 @@ az eventgrid event-subscription create \
   --endpoint-type webhook
 ```
 
-### Step 6: Start Functions Locally
-
-```bash
-cd backend/workers
-func start
-```
+**Important:** Azure validates the subscription by sending a handshake request to your Workers endpoint. The endpoint must be live and reachable. This validation takes ~60 seconds. If creation fails, see the Troubleshooting section below.
 
 ### Step 7: Test the Full Flow
 
-1. Start Aspire: `dotnet run --project aspire/AppHost`
-2. Open the portal and submit a file operation
-3. Watch the Functions terminal — you should see the event arrive and trigger processing
+1. Open the portal and submit a file operation
+2. Watch the Workers terminal (from Step 5) — you should see the event arrive and trigger processing
 
 ### Teardown
 

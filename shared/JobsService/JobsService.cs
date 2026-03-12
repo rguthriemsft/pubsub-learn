@@ -178,6 +178,27 @@ internal sealed class JobsService : IJobsService
     }
 
     /// <inheritdoc />
+    public async Task<int> ClearAllJobsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var count = await _redis.DeleteAllAsync(cancellationToken);
+            _logger.LogInformation("Cleared {Count} jobs from Redis", count);
+            return count;
+        }
+        catch (RedisConnectionException ex)
+        {
+            _logger.LogError(ex, "Redis connection failed during ClearAllJobsAsync");
+            return 0;
+        }
+        catch (RedisTimeoutException ex)
+        {
+            _logger.LogError(ex, "Redis timeout during ClearAllJobsAsync");
+            return 0;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
         CancellationToken cancellationToken = default)
     {

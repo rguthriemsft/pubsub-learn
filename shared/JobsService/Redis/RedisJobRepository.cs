@@ -198,6 +198,34 @@ internal sealed class RedisJobRepository
     }
 
     /// <summary>
+    /// Scans Redis for all job keys and deletes them in pipelined batches.
+    /// Uses SCAN (cursor-based) to avoid blocking the server.
+    /// </summary>
+    /// <returns>The number of keys deleted.</returns>
+    internal async Task<int> DeleteAllAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var db = _multiplexer.GetDatabase();
+        var server = _multiplexer.GetServers().First(s => s.IsConnected);
+        var pattern = $"{RedisConstants.RedisKeyPrefix}*";
+
+        var deleteTasks = new List<Task<bool>>();
+
+        await foreach (var key in server.KeysAsync(database: db.Database, pattern: pattern, pageSize: 250))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            deleteTasks.Add(db.KeyDeleteAsync(key));
+        }
+
+        if (deleteTasks.Count == 0)
+            return 0;
+
+        var results = await Task.WhenAll(deleteTasks);
+        return results.Count(deleted => deleted);
+    }
+
+    /// <summary>
     /// Maps Redis Hash entries to a <see cref="JobRecord"/>.
     /// </summary>
     internal static JobRecord MapToJobRecord(HashEntry[] entries)
