@@ -77,6 +77,64 @@
           "endsPattern": "ready in"
         }
       }
+    },
+    {
+      "label": "devtunnel-start",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/devtunnel-start.sh",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting Dev Tunnel",
+          "endsPattern": "Tunnel URL:"
+        }
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "devtunnel-eventgrid-subscribe",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/devtunnel-subscribe.sh",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "devtunnel-teardown",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/devtunnel-teardown.sh",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "devtunnel-setup",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "devtunnel-start",
+        "devtunnel-eventgrid-subscribe"
+      ],
+      "problemMatcher": []
     }
   ]
 }
