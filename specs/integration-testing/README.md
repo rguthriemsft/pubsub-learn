@@ -1,48 +1,54 @@
 # Integration Testing Specification
 
-**Status**: Draft — Ready for Review  
-**Author**: Ash (Spec Writer)  
-**Date**: 2026-03-12
+**Status**: Draft v2 — Ready for Review
+**Author**: Ash (Spec Writer)
+**Date**: 2026-03-13
 
 ## Quick Links
 
-- **[spec.md](spec.md)** — Full integration testing specification (44 KB, 1234 lines)
-- **[analysis.md](analysis.md)** — Self-analysis and gap identification (15 KB, 400 lines)
+- **[spec.md](spec.md)** — Full integration testing specification (~23 KB)
+- **[analysis.md](analysis.md)** — Self-analysis and constitution compliance check (~6 KB)
 
-## Executive Summary
+## Summary
 
-This specification addresses the #1 technical debt item from March retros: the complete absence of integration and E2E testing. The system has 333+ unit tests but zero integration test coverage.
+This specification defines the strategy for extending the existing integration
+and E2E test coverage in the Portal Job System. The system already has **294
+automated tests** across four test projects:
 
-**Scope**: API integration tests, Worker integration tests, E2E flow tests, and Portal UI tests using Testcontainers, Aspire.Hosting.Testing, and Playwright.
+| Project | Tests | Files | Infrastructure |
+| ------- | ----- | ----- | -------------- |
+| `tests/integration/` | 40 | 6 | Testcontainers.Redis, WebApplicationFactory |
+| `tests/contract/` | 85 | 12 | WebApplicationFactory |
+| `tests/unit/` | 143 | 21 | In-memory mocks |
+| `tests/e2e/` | 26 | 5 | Playwright + mocked API routes |
 
-**Timeline**: 4 weeks (5 phases)  
-**Target**: 50+ integration tests, 10+ E2E tests, 5+ Playwright tests  
-**Execution Time**: < 5 minutes for full suite
+## Key Gaps Identified
 
-## Analysis Results
+The spec identifies 12 coverage gaps, prioritized by risk:
 
-The spec was self-analyzed and is **approved for implementation** with 3 high-priority recommendations addressed:
+- **HIGH**: Worker-to-Redis integration, SQL persistence, SQL fallback reads,
+  event schema contract tests (Constitution §10.1)
+- **MEDIUM**: Full-pipeline E2E, Event Grid triggers, idempotency with real
+  state, Worker error recovery
+- **LOW**: Observability validation, health checks with real Redis, Playwright
+  with real backend, malformed event handling clarification
 
-1. ✅ **Event Grid Delivery**: Clarified webhook URL override pattern for E2E tests
-2. ✅ **Database Schema Sync**: Added MSBuild linking strategy to keep test schemas in sync
-3. ✅ **Execution Time Targets**: Revised to < 5 min initially, < 4 min as stretch goal
+## What Changed in v2.0
 
-**Overall Quality Score**: 93% (Production-ready)
+Spec v1.0 falsely claimed "zero integration or E2E tests." This was incorrect.
+v2.0 corrects the record by inventorying all 294 existing tests and focusing
+the spec on actual gaps rather than reimagining existing coverage.
 
-## Key Technical Decisions
+Key changes:
 
-- **Testcontainers**: Real Redis/SQL dependencies in isolated containers
-- **Aspire Test Host**: Full system orchestration for E2E tests
-- **Event Grid Mocking**: Mock for integration, webhook for E2E
-- **Test Isolation**: Unique key prefixes, database schemas per test
-- **CI Integration**: GitHub Actions with service containers
+- Honest inventory of all existing test projects (§1)
+- Gap analysis references constitution and system spec sections (§2)
+- Zero implementation code — WHAT and WHY only (Constitution §2.3)
+- Concise: ~23 KB vs. 44 KB in v1.0
+- Governing references table maps every requirement to its source (§9)
 
 ## Next Steps
 
 1. **Review**: Richard reviews spec and provides feedback
-2. **Approval**: Richard approves spec before implementation begins
-3. **Implementation**: 4-week phased approach (Foundation → API → Worker → E2E → CI)
-
-## Questions or Feedback?
-
-Contact Ash (Spec Writer) via `.squad/agents/ash/`
+2. **Approval**: Spec approved per Constitution §8.1 before implementation
+3. **Implementation**: Build on existing Testcontainers and Playwright patterns

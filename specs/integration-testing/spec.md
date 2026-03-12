@@ -1,731 +1,564 @@
 # Integration Testing Specification
 
-**Status**: Draft  
-**Author**: Ash (Spec Writer)  
-**Requested By**: Richard Guthrie  
-**Created**: 2026-03-12  
-**Last Updated**: 2026-03-12
+**Status**: Draft v2 — Rewrite
+**Author**: Ash (Spec Writer)
+**Requested By**: Richard Guthrie
+**Created**: 2026-03-12
+**Last Updated**: 2026-03-13
+**Governs**: `tests/integration/`, `tests/e2e/`, CI pipeline test stages
+
+---
 
 ## Executive Summary
 
-This specification defines the integration testing strategy for the Portal Job System. The system currently has 333+ unit tests with **zero integration or end-to-end (E2E) tests**. This gap was flagged as the #1 technical debt item in retrospectives on March 8 and March 12, 2026.
-
-Integration testing will validate system boundaries, service interactions, and the complete job processing pipeline from Portal → API → Event Grid → Workers → Redis/SQL → Portal polling.
-
-## 1. Problem Statement
-
-### 1.1 Current State
+This specification defines the strategy for extending integration and E2E
+test coverage in the Portal Job System. The system already has a solid
+testing foundation — 294 automated tests across four test projects — including
+40 integration tests, 85 contract tests, 143 unit tests, and 26 Playwright
+E2E tests.
+
+The existing tests validate the JobsService-to-Redis boundary (via
+Testcontainers), API handler error paths (via WebApplicationFactory), API
+contracts, and Portal UI behavior (via Playwright with mocked APIs). However,
+significant gaps remain in **Worker-to-infrastructure integration**,
+**SQL persistence**, **full-pipeline E2E flows**, and **observability
+validation**. This spec identifies those gaps and defines what additional
+tests are needed and why — without prescribing implementation details,
+per Constitution §2.3.
+
+---
+
+## 1. Current State — Honest Inventory
+
+### 1.1 Integration Tests (`tests/integration/`) — 40 tests, 6 files
+
+**JobsService Integration** (`tests/integration/JobsService/`) — 30 tests,
+5 files:
+
+Uses `Testcontainers.Redis` with `RedisContainer` (redis:7-alpine) and
+real `RedisJobRepository`. Each test class manages its own container
+lifecycle via `IAsyncLifetime`.
+
+| File | Tests | Validates |
+| ---- | ----- | --------- |
+| CreateJobAsyncIntegrationTests.cs | 5 | Job creation writes Redis hash with all fields, sets TTL, concurrent creates produce unique IDs |
+| GetJobAsyncIntegrationTests.cs | 3 | Job retrieval from Redis by ID |
+| UpdateStateAsyncIntegrationTests.cs | 12 | State machine transitions (Submitted to Processing to Completed/Failed) in Redis |
+| TryDeleteAsyncIntegrationTests.cs | 7 | Job deletion from Redis, cleanup behavior |
+| FailureHandlingIntegrationTests.cs | 3 | Error paths when Redis operations fail |
+
+**FileOperations Integration** (`tests/integration/FileOperations/`) —
+10 tests, 1 file:
+
+Uses `WebApplicationFactory<Program>` with `NSubstitute` mocks for
+`IJobsService` and `IEventGridPublisher`. Tests handler error paths per
+system spec §7.2.
+
+| File | Tests | Validates |
+| ---- | ----- | --------- |
+| HandlerWorkflowTests.cs | 10 | Redis failure returns 500 and no event published; Event Grid failure returns 500 and triggers cleanup; correlation ID propagation and generation; health check endpoints |
+
+### 1.2 Contract Tests (`tests/contract/`) — 85 tests, 12 files
+
+Uses `WebApplicationFactory` via `TestApiFactory`. Validates HTTP protocol
+compliance, endpoint contracts, and error response shapes per Constitution
+§10.1 and §10.3.
+
+| File | Tests | Validates |
+| ---- | ----- | --------- |
+| MoveEndpointContractTests.cs | 14 | Move endpoint request/response shapes, status codes |
+| JobStatusEndpointContractTests.cs | 15 | Status API contract, 404 handling |
+| ListJobsEndpointContractTests.cs | 9 | Pagination, filtering |
+| HttpProtocolComplianceTests.cs | 8 | Content negotiation, method restrictions |
+| CreateEndpointContractTests.cs | 7 | Create endpoint contract |
+| UploadEndpointContractTests.cs | 7 | Upload endpoint contract |
+| SecurityHardeningContractTests.cs | 7 | Input validation, injection prevention |
+| DeleteEndpointContractTests.cs | 6 | Delete endpoint contract |
+| HealthCheckContractTests.cs | 4 | Health endpoint response shape |
+| ClearAllJobsEndpointContractTests.cs | 3 | Clear-all endpoint contract |
+| SystemStatusEndpointContractTests.cs | 3 | System status endpoint |
+| MoveEndpointFailurePathTests.cs | 2 | Move failure scenarios |
+
+### 1.3 Unit Tests (`tests/unit/`) — 143 tests, 21 files
+
+Organized by component: `JobsService/` (7 test classes + 1 helper,
+53 tests), `FileOperations/` (2 files, 16 tests), `Workers/` (12 files,
+74 tests). Validates business logic, state machine rules, validators,
+dispatchers, error mapping, and idempotency guards in isolation.
+
+### 1.4 E2E Tests (`tests/e2e/`) — 26 tests, 5 spec files
+
+Playwright suite targeting `localhost:5173` with Chromium. Uses custom
+fixtures (`fixtures/test-fixtures.ts`) that mock all API endpoints via
+`page.route()`. The `webServer` config starts the Portal dev server from
+`../../portal`.
+
+| File | Tests | Validates |
+| ---- | ----- | --------- |
+| operations.spec.ts | 9 | Submit move/create/upload/delete, form validation, reset |
+| navigation.spec.ts | 9 | Sidebar links, header, default page, page navigation, collapse/expand |
+| accessibility.spec.ts | 3 | axe-core WCAG 2.0 AA violations, keyboard navigation |
+| error-handling.spec.ts | 3 | API 500/400 errors, network failure display |
+| job-polling.spec.ts | 2 | Progressive status updates (Submitted to Processing to Completed), polling indicator |
+
+### 1.5 CI Pipeline
+
+A comprehensive CI/CD workflow exists at `.github/workflows/ci.yml` with
+spec-first gate (Constitution §8.1 compliance), .NET build/test stages,
+React build, and Bicep validation. Integration tests are included in
+the `dotnet test` step but share the pipeline with unit and contract tests.
 
-- **Unit Test Coverage**: 308 .NET unit tests + 25 Vitest tests
-- **Integration Test Coverage**: 0 (integration test project exists but is incomplete)
-- **E2E Test Coverage**: 0
-- **Manual Smoke Test**: `scripts/smoke-test.sh` exists but is not automated in CI
-- **Contract Tests**: 13 contract tests validate HTTP protocol compliance
-
-### 1.2 Pain Points
-
-1. **Demo Failures**: 5 of 7 demo issues in March 11 retro were caught by contract tests but failed at runtime due to integration issues
-2. **Dependency Gaps**: No validation that Redis, SQL, Event Grid, and Workers function together
-3. **CI Blindness**: No automated integration testing in CI pipeline (no GitHub Actions workflows exist yet)
-4. **Manual Testing Burden**: Developers rely on `smoke-test.sh` and manual testing to validate changes
-5. **Regression Risk**: Changes to one service can break integrations without detection
+---
+
+## 2. Gap Analysis
 
-### 1.3 Success Criteria
+The following gaps are ordered by risk — highest first. Each gap references
+the constitution or system spec section that mandates the missing coverage.
 
-Integration testing is "done" when:
-
-1. All critical integration paths have automated test coverage
-2. Tests run reliably in both local and CI environments
-3. Integration tests catch boundary failures before code review
-4. Test execution time remains under 5 minutes for the full suite
-5. Zero manual intervention required to run integration tests locally
-6. Developers can run integration tests with a single command
+### 2.1 Worker-to-Redis Integration (HIGH)
 
-## 2. Integration Test Scope
+**Constitution §10.2** requires tests that verify event handlers correctly
+process valid events and behave idempotently. **System spec §6.3** defines
+that Workers call the Jobs Service to update Redis state to Processing,
+then Completed or Failed.
 
-### 2.1 What We WILL Test
+**What is missing**: No tests validate that Worker Functions can read and
+update job state in a real Redis instance. All Worker tests are unit
+tests with mocked `IJobsService`. The existing Testcontainers.Redis
+pattern in `tests/integration/JobsService/` can be extended for this.
 
-#### 2.1.1 API Integration Tests
-- **API ↔ Redis**: Job creation, retrieval, updates, and deletion via RedisJobRepository
-- **API ↔ SQL**: Fallback job retrieval via SqlJobFallbackReader
-- **API ↔ Event Grid**: Event publishing (mocked for integration tests, real for E2E)
-- **Health Checks**: Redis health endpoint validation
+### 2.2 SQL Persistence (HIGH)
 
-#### 2.1.2 Worker Integration Tests
-- **Workers ↔ Redis**: Job status updates during processing
-- **Workers ↔ SQL**: Job persistence after completion
-- **Workers ↔ Azurite**: Event Grid trigger reception via Azure Storage emulator
-- **Pipeline Steps**: EventValidator → IdempotencyGuard → OperationDispatcher → StatusUpdater
+**System spec §6.3** requires Workers to persist results to SQL on success
+and record errors in SQL on failure. **System spec §7.4** defines SQL as
+the authoritative source for completed job results.
 
-#### 2.1.3 End-to-End Flow Tests
-- **Job Submission Flow**: Portal → API POST → Job Created → 202 Accepted
-- **Event Delivery Flow**: API → Event Grid → Worker Trigger → Processing → Completion
-  - **Note**: E2E tests use Aspire orchestration with webhook URL override (see §3.5.1) to deliver events locally without requiring dev tunnels or real Azure Event Grid
-- **Status Polling Flow**: Portal polls `/api/jobs/{id}/status` → Redis → SQL fallback
-- **Error Recovery Flow**: Event Grid failure → Cleanup attempt → 500 error
-- **Correlation ID Propagation**: X-Correlation-ID header through entire pipeline
+**What is missing**: No test project validates SQL writes or reads. No
+Testcontainers.MsSql usage exists in the codebase. The SQL init script
+at `infra/sql/init-jobs-table.sql` defines the schema but no test
+exercises it against a real database.
 
-#### 2.1.4 Portal E2E Tests (Playwright)
-- **Job Submission UI**: Form submission → Loading state → Job ID display
-- **Job Status Display**: Polling loop → Status updates (Pending → Processing → Completed)
-- **Error Handling**: Display of error messages when API returns 4xx/5xx
-- **Visual Regression**: Screenshots of key UI states
+### 2.3 SQL Fallback Read Path (HIGH)
 
-### 2.2 What We Will NOT Test
+**System spec §6.4** specifies that the Status API falls back to SQL
+when a job ID is not found in Redis (TTL expiry). **System spec §7.4**
+confirms this behavior.
 
-1. **Azure Cloud Resources**: No testing against real Azure Event Grid, Azure SQL, or Azure Functions in integration tests (use local emulators/mocks instead)
-2. **Third-Party Library Internals**: No testing of StackExchange.Redis, Dapper, or Azure SDK behavior
-3. **Unit Test Redundancy**: No re-testing of business logic already covered by unit tests
-4. **Performance Testing**: Load testing and performance benchmarks are out of scope (separate effort)
-5. **Security Testing**: Penetration testing and security audits are out of scope (separate effort)
-6. **Production Deployment**: No testing of ARM templates, Bicep, or infrastructure provisioning
+**What is missing**: No integration test verifies the Redis-miss to SQL-
+fallback path with real infrastructure. Contract tests mock this behavior
+but do not validate the actual data flow.
 
-## 3. Test Infrastructure
+### 2.4 Full-Pipeline E2E (MEDIUM)
 
-### 3.1 Technology Stack
+**System spec §3** defines the high-level workflow: Portal to API to Event
+Grid to Worker to Redis/SQL to Portal polling. No test validates this
+end-to-end with real (containerized) services.
 
-| Component | Technology | Purpose |
-|-----------|-----------|---------|
-| Test Framework | xUnit 2.9+ | .NET test execution |
-| Frontend E2E | Playwright | Browser automation |
-| Containerization | Testcontainers | Redis, SQL Server containers |
-| Aspire Test Host | Aspire.Hosting.Testing | Test orchestration |
-| Mocking | NSubstitute | Event Grid publisher mocking |
-| HTTP Client | WebApplicationFactory | API integration testing |
-| Assertions | xUnit + FluentAssertions | Test assertions |
+**What is missing**: The Playwright E2E suite mocks all API responses via
+`page.route()`. No test exercises the real API, real Redis, or real
+Worker. An Aspire-orchestrated E2E test (per Constitution §7.6 local
+development parity) would validate the full pipeline using containerized
+dependencies.
 
-### 3.2 Local Development Setup
+### 2.5 Event Grid Trigger Reception (MEDIUM)
 
-#### 3.2.1 Prerequisites
-- Docker Desktop running (required for Testcontainers)
-- .NET 10 SDK
-- Node.js 18+ (for Playwright)
-- Port availability: 7031 (API), 5173 (Portal), 7071 (Workers)
+**System spec §6.3** requires Workers to subscribe to `JobCreated`
+events via EventGrid trigger. **Constitution §10.2** requires tests for
+correct event processing.
 
-#### 3.2.2 Running Integration Tests Locally
+**What is missing**: No test validates that Worker Functions can receive
+and deserialize EventGrid-formatted events through their trigger binding.
+Event Grid has no official local emulator, so this gap requires either
+Aspire webhook URL override or direct HTTP invocation of the function
+endpoint with an EventGrid-shaped payload.
 
-Developers SHALL be able to run integration tests using standard dotnet test commands with category filters:
-- Run all integration tests
-- Run API integration tests only
-- Run worker integration tests only
-- Run E2E tests only
-- Run Playwright tests using npm/npx commands
+### 2.6 Worker Idempotency with Real State (MEDIUM)
 
-#### 3.2.3 Quick Start (30 Seconds)
+**Constitution §4.5** and **system spec §4.3** require idempotent
+processing — same event processed twice produces same observable outcome.
 
-For developers who want to run integration tests immediately:
+**What is missing**: `IdempotencyGuardTests.cs` exists in unit tests but
+uses mocked dependencies. No test validates that duplicate event delivery
+results in the same Redis state and SQL records when running against real
+infrastructure.
 
-1. Verify Docker is running
-2. Run integration tests (Testcontainers will handle Redis/SQL setup automatically)
+### 2.7 Worker Error Recovery Paths (MEDIUM)
 
-Testcontainers SHALL automatically:
-- Pull Redis and SQL Server images (first run only)
-- Start containers with random ports
-- Run tests against real dependencies
-- Clean up containers after tests complete
+**System spec §7.2** specifies that when Redis is unavailable during
+Worker processing, the Worker retries with Polly exponential backoff. If
+retries exhaust, it records to SQL, publishes `JobFailed` with error
+code `REDIS_WRITE_FAILED`, and terminates.
 
-**Expected Output**: Tests should complete in 2-3 minutes on first run (image pull), 30-60 seconds on subsequent runs.
+**What is missing**: No integration test validates this retry-then-fail
+behavior against a real Redis instance that becomes unavailable mid-
+operation.
 
-#### 3.2.4 Test Execution Time Targets
+### 2.8 Observability Validation (LOW)
 
-| Test Category | Target Time | Max Time |
-|--------------|-------------|----------|
-| API Integration | 30s | 60s |
-| Worker Integration | 45s | 90s |
-| E2E Flow Tests | 60s | 120s |
-| Playwright E2E | 90s | 180s |
-| **Total Suite** | **< 5 min** | **7 min** |
+**Constitution §6.4** requires all components to use OpenTelemetry for
+logging, tracing, and metrics. **System spec §7.1** requires correlation
+ID propagation, duration metrics, and structured error logging.
 
-**Note**: Initial target is < 5 minutes for the full suite. After optimization and parallelization, the stretch goal is < 4 minutes.
+**What is missing**: No test asserts that OTel spans are emitted, that
+correlation IDs appear in trace context, or that duration metrics are
+recorded. The Aspire Dashboard (Constitution §6.4.6) provides visualization
+but no automated validation exists.
 
-### 3.3 CI/CD Integration
+### 2.9 Health Check with Real Redis (LOW)
 
-#### 3.3.1 GitHub Actions Workflow
+**What is missing**: `HandlerWorkflowTests.cs` tests health endpoints with
+mocked `IJobsService`. No test validates the health check against a real
+Redis container — confirming the health probe detects actual Redis
+availability and unavailability.
 
-Integration tests SHALL run in GitHub Actions with the following requirements:
+### 2.10 Playwright with Real Backend (LOW)
 
-**Trigger Conditions**:
-- On pull requests to main branch
-- On pushes to main branch
+**What is missing**: All 26 Playwright tests use mocked APIs. No E2E test
+exercises the Portal against a running API and Redis stack. This is a
+lower priority because the mocked tests already validate UI behavior,
+but a small set of smoke-level Playwright tests against real services
+would increase confidence.
 
-**Service Dependencies**:
-- Redis container (redis:7-alpine on port 6379)
-- SQL Server container (mcr.microsoft.com/mssql/server:2025-latest on port 1433 with EULA acceptance)
+### 2.11 Event Schema Contract Tests (HIGH)
 
-**Test Execution**:
-- Run integration tests with category filter
-- Run E2E tests separately
-- Provide connection strings via environment variables
+**Constitution §10.1** requires "Event payloads conform to the declared
+schema" via contract tests. All 85 existing contract tests validate HTTP
+endpoint contracts only. Zero tests validate the four event schemas
+(`JobCreated`, `JobStarted`, `JobCompleted`, `JobFailed`) defined in
+`specs/events/`.
 
-#### 3.3.2 Test Isolation Strategy
+**What is missing**: No contract test verifies that event payloads
+produced by the API or Worker conform to the schemas in the event
+specifications. Event metadata fields (`id`, `eventType`, `subject`,
+`eventTime`, `dataVersion` per Constitution §4.7) are not validated
+against actual emitted events.
 
-- **Database Isolation**: Each test class uses a unique database name or schema
-- **Redis Isolation**: Each test uses a unique key prefix (e.g., `test:{guid}:*`)
-- **Parallel Execution**: xUnit test classes run in parallel with isolated dependencies
-- **Cleanup**: Tests SHALL ensure teardown of test data after each test
+### 2.12 Malformed Event Handling — Coverage Note
 
-### 3.4 Testcontainers Configuration
+**Constitution §10.2** requires tests for "graceful handling of malformed
+or unknown event types." The `EventValidatorTests.cs` unit tests
+(12 tests) cover missing fields, wrong event types, and invalid data
+versions at the unit level. Whether integration-level coverage through
+a real trigger binding is needed depends on the Event Grid trigger
+approach selected for §2.5. If Workers are tested via direct HTTP
+invocation, malformed payload tests SHOULD be included.
 
-#### 3.4.1 Redis Container
+---
 
-Tests SHALL use Testcontainers to:
-- Start Redis 7 Alpine container with random host port
-- Provide connection string to tests
-- Automatically dispose container after tests complete
+## 3. Testing Strategy
 
-#### 3.4.2 SQL Server Container
+### 3.1 Guiding Principles
 
-Tests SHALL use Testcontainers to:
-- Start SQL Server 2025 container with strong password
-- Use random host port binding
-- Execute initialization script from `SqlScripts/init-jobs-table.sql`
-- Provide connection string to tests
-- Automatically dispose container after tests complete
+1. **Build on what exists** — extend the Testcontainers.Redis pattern
+   already proven in `tests/integration/JobsService/` rather than
+   introducing new infrastructure abstractions.
+2. **Specification-first** (Constitution §8.1) — this spec defines WHAT
+   to test and WHY. Implementation follows after approval.
+3. **No implementation details** (Constitution §2.3) — test descriptions
+   define acceptance scenarios, not code.
+4. **Local development parity** (Constitution §7.6) — all new tests
+   MUST run locally using containerized dependencies managed by Docker.
+   No Azure subscription required.
+5. **Constitution §10.5** — all tests reside in the `tests/` directory
+   tree, organized by test type.
 
-#### 3.4.3 Database Schema Versioning Strategy
+### 3.2 Infrastructure Approach
 
-**Challenge**: Test schemas must stay in sync with production schema changes.
+New tests extend existing patterns:
 
-**Solution**: Copy the production schema initialization script into each test project:
+| Pattern | Already Used In | Extend To |
+| ------- | --------------- | --------- |
+| Testcontainers.Redis | `tests/integration/JobsService/` | Worker-to-Redis tests |
+| Testcontainers.MsSql | (not yet used) | SQL persistence, fallback reads |
+| WebApplicationFactory | `tests/integration/FileOperations/`, `tests/contract/` | API with real Redis/SQL tests |
+| Playwright + route mocks | `tests/e2e/` | Extend with real-backend smoke tests |
+| Aspire.Hosting.Testing | (not yet used) | Full-pipeline E2E orchestration |
 
-1. **Source of Truth**: `aspire/AppHost/SqlScripts/init-jobs-table.sql` is the production schema
-2. **Test Projects**: Each integration test project SHALL copy this script to `SqlScripts/init-jobs-table.sql`
-3. **Build Configuration**: Test projects SHALL be configured to copy SQL scripts to output directory
-4. **Maintenance**: When production schema changes, update the script in `aspire/AppHost/SqlScripts/`, then copy to test projects
+### 3.3 Test Isolation
 
-**Alternative Approach**: Use build tooling to automatically link or copy the script from Aspire AppHost during build to ensure test schemas are always in sync with production schemas without manual copying.
+- **Redis**: Each test class starts its own `RedisContainer` (existing
+  pattern) or uses unique key prefixes within a shared container.
+- **SQL**: Each test class uses a dedicated `MsSqlContainer` with the
+  production schema applied from `infra/sql/`.
+- **Parallel execution**: xUnit test classes run in parallel; container-
+  per-class ensures no cross-test interference.
+- **Cleanup**: Container disposal via `IAsyncLifetime.DisposeAsync()`
+  (existing pattern).
 
-### 3.5 Aspire Test Host
+---
 
-For tests that require full service orchestration, the Aspire Test Host SHALL:
-- Create distributed application test builder from AppHost project
-- Build and start the distributed application
-- Provide HTTP clients for API endpoints
-- Provide connection strings for Redis and SQL resources
-- Automatically dispose application after tests complete
+## 4. Test Categories and Scope
 
-#### 3.5.1 Event Grid Delivery in E2E Tests
+### 4.1 Worker-to-Redis Integration Tests
 
-**Challenge**: Event Grid webhook delivery requires publicly accessible URLs. In local dev, this requires dev tunnels. In E2E tests, this adds complexity.
+**Purpose**: Validate that Worker Functions correctly update job state in
+Redis through the full processing lifecycle.
 
-**Solution**: E2E tests SHALL use Aspire orchestration with webhook URL override to deliver events locally:
+**Acceptance scenarios**:
 
-1. **Test Host Configuration**: Configure Event Grid webhook URL to point to local worker endpoint
-2. **Event Delivery**: Events published to Event Grid are redirected to local Azure Functions worker
-3. **No Dev Tunnels Required**: E2E tests avoid dev tunnel dependency
-4. **Aspire Benefit**: Aspire orchestration handles service discovery and webhook URL configuration
+- Worker receives a valid `JobCreated` event, updates Redis state from
+  `Submitted` to `Processing`, then to `Completed`.
+- Worker receives a valid event for a failed operation, updates Redis
+  state to `Failed` with error details.
+- Worker receives a `JobCreated` event for a job ID not found in Redis
+  (TTL expired) — logs warning and acknowledges without processing
+  (system spec §6.3).
+- Worker receives a duplicate event — idempotency guard prevents
+  reprocessing; Redis state remains unchanged (Constitution §4.5).
 
-This approach ensures E2E tests validate the complete job processing pipeline without external infrastructure dependencies.
+**Infrastructure**: Testcontainers.Redis (extend existing pattern).
 
-## 4. Test Categories and Test Scenarios
+### 4.2 SQL Persistence Tests
 
-### 4.1 API Integration Tests
+**Purpose**: Validate that completed and failed jobs are persisted to SQL
+with correct schema and queryable by job ID.
 
-#### 4.1.1 Redis Integration Tests
+**Acceptance scenarios**:
 
-Tests SHALL verify that the RedisJobRepository correctly:
-- Creates jobs in Redis with proper key structure and TTL
-- Retrieves jobs from Redis with correct deserialization
-- Updates job status in Redis
-- Deletes jobs from Redis
-- Handles Redis connection failures gracefully
-- Returns null when job doesn't exist
+- Successful job completion writes a record to SQL with job ID, type,
+  result, and timestamps.
+- Failed job writes error record to SQL with error code and message.
+- SQL fallback reader retrieves completed job by ID when Redis returns
+  no result.
+- SQL fallback reader retrieves failed job by ID with error details.
+- SQL fallback reader returns null for unknown job ID.
 
-**Required Test Scenarios**:
-- Job creation stores correct data with TTL
-- Job retrieval returns correct job data
-- Job update modifies status correctly
-- Job deletion removes key from Redis
-- Connection failure throws appropriate exception
+**Infrastructure**: Testcontainers.MsSql with production schema from
+`infra/sql/init-jobs-table.sql`.
 
-#### 4.1.2 SQL Fallback Integration Tests
+### 4.3 API with Real Infrastructure Tests
 
-Tests SHALL verify that the SqlJobFallbackReader correctly:
-- Retrieves jobs from SQL when Redis is unavailable
-- Returns correct job data from SQL database
-- Handles missing jobs appropriately
-- Handles SQL connection failures gracefully
-- Correctly queries the Jobs table with proper filtering
+**Purpose**: Validate API endpoints against real Redis (and optionally SQL)
+rather than mocked services, to catch serialization, connection, and
+configuration issues.
 
-**Required Test Scenarios**:
-- Job retrieval from SQL returns correct data
-- Missing job returns null
-- SQL connection failure throws appropriate exception
+**Acceptance scenarios**:
 
-#### 4.1.3 API Endpoint Integration Tests with Real Dependencies
+- `POST /api/files/move` creates a real Redis hash and returns 202
+  with valid job ID.
+- `GET /api/jobs/{id}/status` reads real Redis state and returns
+  correct job record.
+- `GET /api/jobs/{id}/status` for an expired Redis key falls back to
+  SQL and returns the completed record.
+- Health check endpoint returns healthy when Redis container is running
+  and unhealthy when stopped.
 
-Tests SHALL verify that API endpoints correctly integrate with Redis, SQL, and mocked Event Grid:
-- POST /api/jobs/{type} creates job in Redis and publishes event
-- GET /api/jobs/{id} retrieves job from Redis with SQL fallback
-- GET /api/jobs/{id}/status polls job status from Redis/SQL
-- POST returns 202 Accepted with correct Location header
-- Missing job returns 404 Not Found
-- Event Grid publishing is called with correct event data
+**Infrastructure**: WebApplicationFactory with real Testcontainers
+(replacing NSubstitute mocks for `IJobsService`).
 
-**Required Test Scenarios**:
-- Creating a "copy" job stores job in Redis and returns 202
-- Creating a "move" job stores job in Redis and returns 202
-- Retrieving existing job returns 200 with correct job data
-- Retrieving missing job returns 404
-- Event Grid publisher is called once per job creation
+### 4.4 Worker Error Recovery Tests
 
-### 4.2 Worker Integration Tests
+**Purpose**: Validate Worker behavior when infrastructure becomes
+unavailable during processing (system spec §7.2).
 
-#### 4.2.1 Worker Pipeline Integration Tests
+**Acceptance scenarios**:
 
-Tests SHALL verify that the Worker pipeline correctly:
-- Validates incoming events
-- Checks idempotency guard
-- Dispatches to correct operation handler
-- Updates job status in Redis
-- Persists completed job to SQL
-- Propagates correlation IDs through the pipeline
+- Redis becomes unavailable mid-processing — Worker retries via Polly,
+  then records failure to SQL and publishes `JobFailed` with
+  `REDIS_WRITE_FAILED`.
+- SQL unavailable during result persistence — Worker handles gracefully
+  and logs structured error with sufficient diagnostic context
+  (Constitution §6.4.5).
 
-**Required Test Scenarios**:
-- Valid "copy" event processes successfully
-- Valid "move" event processes successfully
-- Duplicate event is detected by idempotency guard
-- Invalid event data fails validation
-- Job status updates to "Processing" then "Completed"
-- Completed job is persisted to SQL
+**Infrastructure**: Testcontainers with container stop/pause to simulate
+failures.
 
-#### 4.2.2 Worker Error Handling Integration Tests
+### 4.5 Full-Pipeline E2E Tests
 
-Tests SHALL verify that the Worker correctly handles errors:
-- Returns failure status for invalid events
-- Logs errors appropriately
-- Updates job status to "Failed" in Redis
-- Does not persist failed jobs to SQL
-- Includes error details in status
+**Purpose**: Validate the complete job lifecycle from API submission through
+Worker processing to status polling, using real containerized services.
 
-**Required Test Scenarios**:
-- Invalid event data results in "Failed" status
-- Redis connection failure is handled
-- SQL persistence failure is handled
-- Error details are included in job status
+**Acceptance scenarios**:
 
-### 4.3 End-to-End Flow Tests
-
-#### 4.3.1 Full Job Processing Flow
-
-Tests SHALL verify the complete job processing flow:
-- Portal submits job via API
-- API returns 202 Accepted with job ID
-- Job is created in Redis
-- Event is published to Event Grid
-- Worker receives event trigger
-- Worker processes job
-- Job status updates to "Completed"
-- Job is persisted to SQL
-- Portal can poll for job status
-
-**Required Test Scenario**:
-An end-to-end test SHALL submit a "copy" job, wait for processing completion (with timeout), verify job status transitions from Pending → Processing → Completed, and verify the completed job exists in both Redis and SQL.
-
-#### 4.3.2 Error Recovery Flow
-
-Tests SHALL verify error recovery behavior:
-- Invalid job submission returns appropriate error
-- Worker failure updates job status to "Failed"
-- Failed jobs are queryable via API
-- Correlation IDs are preserved through error paths
-
-**Required Test Scenario**:
-An end-to-end test SHALL submit a job with invalid data, verify the API returns an error response, and confirm that no job is created in Redis.
-
-### 4.4 Portal E2E Tests (Playwright)
-
-#### 4.4.1 Playwright Configuration
-
-Playwright tests SHALL be configured to:
-- Use Chromium browser engine
-- Run in headless mode in CI
-- Capture screenshots on failure
-- Use configurable base URL for API and Portal
-- Disable parallelization to avoid port conflicts
-
-#### 4.4.2 Job Submission UI Test
-
-Tests SHALL verify that the Portal UI correctly:
-- Displays job submission form
-- Accepts job type selection
-- Shows loading state during submission
-- Displays success message with job ID
-- Provides link to job status page
-
-**Required Test Scenario**:
-A Playwright test SHALL navigate to the Portal, select "Copy" job type, submit the form, wait for loading to complete, and verify that a job ID is displayed.
-
-#### 4.4.3 Job Status Polling Test
-
-Tests SHALL verify that the Portal correctly:
-- Displays job status page
-- Shows initial "Pending" status
-- Polls for status updates
-- Transitions status display (Pending → Processing → Completed)
-- Shows completion time when job is done
-
-**Required Test Scenario**:
-A Playwright test SHALL submit a job, navigate to the job status page, and verify that the status updates from "Pending" to "Completed" within a reasonable timeout (e.g., 10 seconds).
-
-#### 4.4.4 Error Handling UI Test
-
-Tests SHALL verify that the Portal correctly:
-- Displays error messages when API returns errors
-- Shows appropriate error styling
-- Preserves form data after error
-- Allows user to retry after error
-
-**Required Test Scenario**:
-A Playwright test SHALL configure the API to return an error response, submit a job, and verify that an error message is displayed in the Portal UI.
-
-## 5. Test Organization
-
-### 5.1 Directory Structure
-
-Integration and E2E tests SHALL be organized as follows:
-
-```
-tests/
-├── integration/
-│   ├── FileOperations.Integration.Tests/
-│   │   ├── Api/
-│   │   │   ├── RedisJobRepositoryTests.cs
-│   │   │   ├── SqlJobFallbackReaderTests.cs
-│   │   │   └── CreateEndpointTests.cs
-│   │   ├── Fixtures/
-│   │   │   ├── RedisFixture.cs
-│   │   │   └── SqlServerFixture.cs
-│   │   ├── SqlScripts/
-│   │   │   └── init-jobs-table.sql
-│   │   └── FileOperations.Integration.Tests.csproj
-│   │
-│   └── Workers.Integration.Tests/
-│       ├── Functions/
-│       │   ├── FileOperationFunctionTests.cs
-│       │   └── WorkerErrorHandlingTests.cs
-│       ├── Fixtures/
-│       │   ├── RedisFixture.cs
-│       │   └── SqlServerFixture.cs
-│       ├── SqlScripts/
-│       │   └── init-jobs-table.sql
-│       └── Workers.Integration.Tests.csproj
-│
-└── e2e/
-    ├── PortalJobSystem.E2E.Tests/
-    │   ├── Flows/
-    │   │   ├── JobProcessingFlowTests.cs
-    │   │   └── ErrorRecoveryFlowTests.cs
-    │   ├── Fixtures/
-    │   │   └── AspireTestHostFixture.cs
-    │   └── PortalJobSystem.E2E.Tests.csproj
-    │
-    └── Portal.E2E.Tests/
-        ├── tests/
-        │   ├── job-submission.spec.ts
-        │   ├── job-status.spec.ts
-        │   └── error-handling.spec.ts
-        ├── playwright.config.ts
-        ├── package.json
-        └── README.md
-```
-
-### 5.2 Test Naming Conventions
-
-#### 5.2.1 Test Class Names
-
-Integration test classes SHALL follow the naming pattern:
-- `{ComponentName}IntegrationTests` for integration tests
-- `{FlowName}Tests` for E2E flow tests
-
-#### 5.2.2 Test Method Names
-
-Test methods SHALL use descriptive names that convey:
-- The scenario being tested
-- The expected outcome
-- The test category (integration, E2E)
-
-#### 5.2.3 Test Traits and Categories
-
-Tests SHALL be categorized using xUnit traits:
-- `[Trait("Category", "Integration")]` for integration tests
-- `[Trait("Category", "ApiIntegration")]` for API-specific integration tests
-- `[Trait("Category", "WorkerIntegration")]` for Worker-specific integration tests
-- `[Trait("Category", "E2E")]` for end-to-end tests
-
-## 6. Implementation Plan
-
-### 6.1 Phase 1: Foundation (Week 1)
-
-**Objective**: Set up test infrastructure and fixtures
-
-#### Tasks
-1. Create integration test projects with correct structure
-2. Add NuGet dependencies (Testcontainers, xUnit, FluentAssertions, NSubstitute)
-3. Implement Redis and SQL Server fixtures with Testcontainers
-4. Implement Aspire test host fixture
-5. Copy SQL initialization scripts to test projects
-6. Write first "hello world" integration test to validate setup
-7. Document local development setup process
-
-**Success Criteria**:
-- Developers can run `dotnet test` and see containers start/stop automatically
-- Redis and SQL containers initialize correctly
-- Test fixtures are reusable across test classes
-
-### 6.2 Phase 2: API Integration Tests (Week 2)
-
-**Objective**: Test API service integration with Redis, SQL, and Event Grid
-
-#### Tasks
-1. Write Redis integration tests for RedisJobRepository
-2. Write SQL integration tests for SqlJobFallbackReader
-3. Write API endpoint tests using WebApplicationFactory with real Redis/SQL
-4. Mock Event Grid publisher using NSubstitute
-5. Test health check endpoints
-6. Test error handling and fallback scenarios
-
-**Success Criteria**:
-- All API integration tests pass locally
-- Tests complete in under 60 seconds
-- Code coverage for integration points is measurable
-
-### 6.3 Phase 3: Worker Integration Tests (Week 2)
-
-**Objective**: Test Worker function integration with Redis, SQL, and Azurite
-
-#### Tasks
-1. Write Worker pipeline integration tests
-2. Test idempotency guard behavior
-3. Test operation dispatcher routing
-4. Test status updater behavior
-5. Test error handling and retry logic
-6. Test correlation ID propagation
-
-**Success Criteria**:
-- All Worker integration tests pass locally
-- Tests complete in under 90 seconds
-- Worker pipeline validation is comprehensive
-
-### 6.4 Phase 4: E2E Tests (Week 3)
-
-**Objective**: Test complete job processing flows using Aspire orchestration
-
-#### Tasks
-1. Implement Aspire test host fixture for full orchestration
-2. Write full job processing flow tests (submit → process → complete)
-3. Write error recovery flow tests
-4. Write correlation ID propagation tests
-5. Set up Playwright for Portal E2E tests
-6. Write Portal UI tests (job submission, status polling, error handling)
-7. Configure Playwright for CI execution
-
-**Success Criteria**:
-- Complete job flow tests pass reliably
-- Playwright tests pass in both headed and headless modes
-- E2E tests complete in under 3 minutes
-
-### 6.5 Phase 5: CI Integration (Week 4)
-
-**Objective**: Integrate tests into GitHub Actions CI pipeline
-
-**Prerequisites**: Kane (Infrastructure) must have GitHub Actions workflows set up. Hicks (Automation) must provide guidance on workflow structure.
-
-#### Tasks
-1. Create GitHub Actions workflow for integration tests
-2. Configure Redis and SQL Server service containers in CI
-3. Run integration tests in CI with proper environment variables
-4. Run E2E tests in CI with Aspire orchestration
-5. Configure Playwright to run in CI (install dependencies, run headless)
-6. Add test result reporting and artifact uploads
-7. Configure test failure notifications
-8. Add integration test badge to README
-9. Document CI troubleshooting steps
-
-**Success Criteria**:
-- Integration tests run automatically on every PR
-- CI test runs complete in under 7 minutes
-- Test failures block PR merges
-- Developers receive clear feedback on test failures
-
-### 6.6 Success Metrics
-
-Integration testing rollout is successful when:
-
-| Metric | Target | Measurement |
-|--------|--------|-------------|
-| Integration Test Coverage | 50+ tests across 3 test projects | Test count from `dotnet test --list-tests` |
-| E2E Test Coverage | 10+ E2E tests covering critical flows | Test count from E2E test projects |
-| Playwright Test Coverage | 5+ UI tests covering Portal interactions | Test count from Playwright test suite |
-| Local Test Execution Time | < 5 minutes for full suite | Time measurement from `dotnet test` |
-| CI Test Execution Time | < 7 minutes for full suite | GitHub Actions workflow duration |
-| Test Reliability | < 1% flake rate | Track test failures over 30 days |
-| Developer Adoption | 100% of PRs run integration tests | GitHub Actions enforcement |
-
-## 7. Maintenance and Evolution
-
-### 7.1 Test Maintenance Strategy
-
-Integration tests SHALL be maintained as follows:
-- Update tests when service contracts change
-- Refactor tests when infrastructure changes (e.g., new dependencies)
-- Review and update test data when schema changes
-- Monitor test execution time and optimize if tests exceed targets
-- Review flaky tests and improve test isolation
-
-### 7.2 When to Add Integration Tests
-
-Add integration tests when:
-- Adding new API endpoints that interact with Redis, SQL, or Event Grid
-- Adding new Worker functions that process events
-- Changing service integration points
-- Adding new error handling or retry logic
-- Implementing new job types or operations
-- Modifying the job processing pipeline
-
-### 7.3 When to Refactor Integration Tests
-
-Refactor integration tests when:
-- Test execution time exceeds targets
-- Tests become flaky or unreliable
-- Test code becomes duplicative (extract fixtures or helpers)
-- Test infrastructure changes (e.g., upgrading Testcontainers)
-- Test data becomes stale or unrealistic
-
-## 8. Risks and Mitigations
-
-### 8.1 Risks
-
-| Risk | Likelihood | Impact | Description |
-|------|-----------|--------|-------------|
-| Test Flakiness | Medium | High | Tests fail intermittently due to timing issues, container startup delays, or resource contention |
-| Slow Test Execution | Medium | Medium | Test suite takes too long, slowing down development workflow |
-| CI Infrastructure Instability | Low | High | GitHub Actions runners fail, containers don't start, or network issues occur |
-| Container Startup Failures | Medium | Medium | Testcontainers fails to start Redis or SQL Server on developer machines |
-| Event Grid Emulation Limitations | High | Medium | Mocking Event Grid may not catch real integration issues with Azure Event Grid |
-| Developer Adoption Resistance | Low | Medium | Developers skip running integration tests locally due to Docker setup complexity |
-
-### 8.2 Mitigation Strategies
-
-1. **Test Flakiness**: Use explicit waits, increase timeouts where necessary, ensure proper test isolation, and monitor flake rates
-2. **Slow Test Execution**: Optimize fixtures, run tests in parallel where safe, use test categories to run subsets
-3. **CI Infrastructure**: Add retry logic to GitHub Actions steps, use stable container images, document troubleshooting
-4. **Container Startup**: Document Docker setup clearly, provide troubleshooting guide, ensure images are cached
-5. **Event Grid Emulation**: Add manual E2E test against real Azure Event Grid before major releases, document limitations
-6. **Developer Adoption**: Make running tests trivial (single command), provide clear documentation, enforce in CI
-
-## 9. Dependencies and Prerequisites
-
-### 9.1 Team Dependencies
-
-Integration testing implementation depends on:
-- **Kane (Infrastructure)**: GitHub Actions workflows must be set up before Phase 5
-- **Hicks (Automation)**: Guidance on CI workflow structure and best practices
-- **Lambert (Backend Engineer)**: Implementation of integration test code based on this spec
-- **All Developers**: Adoption of integration testing practices in daily workflow
-
-### 9.2 External Dependencies
-
-Integration testing requires:
-- Docker Desktop installed and running on developer machines
-- GitHub Actions minutes available for CI runs
-- Container images available: redis:7-alpine, mcr.microsoft.com/mssql/server:2025-latest
-- .NET 10 SDK
-- Node.js 18+ for Playwright
-
-## 10. Acceptance Criteria
-
-Integration testing specification is "done" when:
-
-- [ ] All critical integration paths are defined with test scenarios
-- [ ] Test infrastructure requirements are documented (Testcontainers, Aspire, Playwright)
-- [ ] Test organization and directory structure are specified
-- [ ] Implementation plan with phases and tasks is complete
-- [ ] Success metrics are defined and measurable
-- [ ] CI/CD integration strategy is documented
-- [ ] Local development setup is documented
-- [ ] Risks and mitigations are identified
-- [ ] Dependencies and prerequisites are listed
-- [ ] Spec is approved by Richard (Product Owner)
-
-## 11. Out of Scope
-
-The following items are explicitly out of scope for this integration testing effort:
-
-1. **Performance and Load Testing**: Separate effort to be planned later
-2. **Security and Penetration Testing**: Separate security audit effort
-3. **Infrastructure as Code Testing**: Testing of Bicep/ARM templates is separate
-4. **Production Monitoring**: Observability and monitoring strategy is separate
-5. **Chaos Engineering**: Fault injection and resilience testing is separate
-6. **Manual Testing**: This spec covers automated testing only; manual QA is separate
-7. **User Acceptance Testing**: UAT is a separate effort with different criteria
-
-## 12. Appendix
-
-### 12.1 Reference Materials
-
-- **Testcontainers for .NET**: https://dotnet.testcontainers.org/
-- **.NET Aspire Testing**: https://learn.microsoft.com/en-us/dotnet/aspire/testing/
-- **Playwright for .NET**: https://playwright.dev/dotnet/
-- **xUnit Documentation**: https://xunit.net/
-- **FastEndpoints Testing**: https://fast-endpoints.com/docs/integration-unit-testing
-- **Azure Functions Testing**: https://learn.microsoft.com/en-us/azure/azure-functions/functions-test-a-function
-
-### 12.2 Glossary
-
-- **Integration Test**: Test that validates interaction between two or more system components
-- **E2E Test**: End-to-end test that validates complete user workflow across all system layers
-- **Testcontainers**: Library for managing Docker containers in tests
-- **Aspire Test Host**: Testing framework for .NET Aspire distributed applications
-- **WebApplicationFactory**: ASP.NET Core testing utility for hosting API in tests
-- **Playwright**: Browser automation framework for UI testing
-- **Fixture**: Reusable test setup that initializes dependencies
-
-### 12.3 Troubleshooting
-
-#### Common Issues and Solutions
-
-**Issue: Docker containers fail to start**
-- Solution: Verify Docker Desktop is running (`docker ps`)
-- Check disk space (Docker requires several GB)
-- Restart Docker Desktop
-- Check firewall settings
-
-**Issue: Port conflicts (7031, 5173, 7071)**
-- Solution: Ensure no other processes are using these ports
-- Use `lsof -i :7031` (macOS/Linux) or `netstat -ano | findstr :7031` (Windows) to find processes
-- Stop conflicting processes or configure tests to use different ports
-
-**Issue: SQL Server container startup timeout**
-- Solution: Increase timeout in Testcontainers configuration
-- Ensure Docker has enough memory (at least 4GB allocated)
-- Verify SQL Server image is correctly downloaded
-- Check SQL Server EULA acceptance
-
-**Issue: Test database schema is out of sync**
-- Solution: Copy latest `init-jobs-table.sql` from `aspire/AppHost/SqlScripts/`
-- Rebuild test project to ensure scripts are copied to output
-- Verify script execution during container initialization
-
-**Issue: Playwright tests fail with "browser not found"**
-- Solution: Run `npx playwright install` to download browser binaries
-- Ensure Node.js version is 18 or higher
-- Check Playwright installation documentation
-
-**Issue: Integration tests are slow**
-- Solution: Run test subset using category filters
-- Check Docker performance settings
-- Verify containers are reused across tests (fixtures should be shared)
-- Profile test execution to identify bottlenecks
-
-**Issue: Event Grid events not delivered in E2E tests**
-- Solution: Verify Aspire test host configuration
-- Check webhook URL override is correctly set
-- Ensure Worker function is accessible on expected port
-- Review correlation IDs and event payloads
-
-### 12.4 Change Log
-
-| Date | Version | Author | Changes |
-|------|---------|--------|---------|
-| 2026-03-12 | 1.0 | Ash | Initial specification |
+- Submit a job via API, verify Redis state is `Submitted`, deliver
+  event to Worker, verify Redis state transitions to `Processing`
+  then `Completed`, verify SQL persistence, verify Status API
+  returns `Completed`.
+- Submit a job that will fail, verify the pipeline correctly
+  transitions to `Failed` state in both Redis and SQL.
+- Correlation ID supplied in the initial API request propagates through
+  to the Worker Redis updates and SQL records.
+
+**Infrastructure**: Aspire.Hosting.Testing or equivalent multi-service
+orchestration per Constitution §7.6. Event delivery mechanism TBD —
+options include Aspire webhook URL override or direct HTTP invocation
+of Worker function endpoint.
+
+### 4.6 Observability Validation Tests
+
+**Purpose**: Validate that OTel instrumentation emits expected telemetry
+(Constitution §6.4).
+
+**Acceptance scenarios**:
+
+- Job creation emits a trace span with correlation ID.
+- Worker processing emits duration metrics for file operation execution.
+- Error conditions include structured log entries with job ID, job
+  type, state, error code, and component name (Constitution §6.4.5).
+- Correlation IDs are present in trace context across service boundaries
+  (system spec §7.1).
+
+**Infrastructure**: In-memory OTel exporter or test collector. Does not
+require containerized infrastructure.
+
+### 4.7 Extended Playwright E2E Tests
+
+**Purpose**: Supplement existing mocked-API Playwright tests with a small
+set of smoke tests against a real running backend.
+
+**Acceptance scenarios**:
+
+- Submit a move operation via the Portal UI with a real API backend —
+  verify job acceptance and status polling returns real state
+  transitions.
+- Job History page displays jobs from real backend data.
+
+**Infrastructure**: Existing Playwright config extended with a second
+project that targets a real API URL instead of mocked routes. Requires
+API and Redis running (via Aspire or manual Docker).
+
+---
+
+## 5. What We Will NOT Test
+
+1. **Real Azure cloud resources** — no tests against Azure Event Grid,
+   Azure SQL, or Azure Functions in cloud. Local containers and emulators
+   only (Constitution §7.6).
+2. **Third-party library internals** — StackExchange.Redis, Dapper, and
+   Azure SDK behavior are not our responsibility.
+3. **Business logic already covered** — unit tests validate state machine
+   rules, validators, dispatchers. Integration tests focus on boundaries.
+4. **Performance and load testing** — separate effort, out of scope.
+5. **Security penetration testing** — separate effort, out of scope.
+6. **Infrastructure provisioning** — Bicep validation is covered by
+   `az bicep build` in CI (Constitution §10.4), not by this spec.
+
+---
+
+## 6. CI/CD Integration
+
+### 6.1 Current Pipeline
+
+The existing `ci.yml` workflow runs on push to `main` and pull requests.
+It executes `dotnet test` which includes unit, contract, and integration
+tests in a single step. Playwright E2E tests are not yet integrated into
+CI.
+
+### 6.2 Required Pipeline Changes
+
+**Integration test stage**: The CI pipeline MUST run integration tests
+that require Docker containers (Testcontainers.Redis, Testcontainers.MsSql).
+GitHub Actions runners support Docker natively, so Testcontainers will
+manage container lifecycle automatically — no manual service container
+configuration needed.
+
+**E2E test stage**: Playwright tests MUST run as a separate CI job after
+the build succeeds. The job installs Playwright browsers and runs against
+either the built Portal or a preview deployment.
+
+**Full-pipeline E2E**: Aspire-orchestrated E2E tests (§4.5) MAY run as a
+separate, optional CI job due to longer execution time and Docker-in-Docker
+requirements. These SHOULD be required on `main` merges but optional on
+draft PRs.
+
+### 6.3 Test Execution Time Targets
+
+| Category | Target | Maximum |
+| -------- | ------ | ------- |
+| Existing integration tests | 30s | 60s |
+| New Worker and SQL integration | 60s | 120s |
+| Full-pipeline E2E | 90s | 180s |
+| Playwright E2E (mocked) | 60s | 120s |
+| **Total new and existing** | **< 5 min** | **8 min** |
+
+Stretch goal after optimization: < 4 minutes total.
+
+### 6.4 Test Reporting
+
+Test results MUST be surfaced in pull request checks. Failed integration
+tests MUST block merge to `main`. Flaky test detection SHOULD be enabled
+via test retry counts in CI (distinguish genuine failures from
+infrastructure flakiness).
+
+---
+
+## 7. Success Criteria
+
+Integration testing coverage is complete when:
+
+1. All gaps identified in §2 have corresponding test coverage.
+2. Worker-to-Redis state transitions are validated against real Redis.
+3. SQL persistence and fallback reads are validated against real SQL Server.
+4. At least one full-pipeline E2E test validates the complete job
+   lifecycle with containerized services.
+5. Integration tests run in CI on every PR and block merge on failure.
+6. Playwright E2E tests run in CI.
+7. All tests pass locally with `dotnet test` and `npx playwright test`
+   with no Azure subscription or manual setup beyond Docker.
+8. Test execution time stays under 5 minutes for the full suite.
+9. No test requires manual intervention, external services, or dev
+   tunnels to run.
+
+---
+
+## 8. Dependencies and Constraints
+
+### 8.1 Dependencies
+
+- **Docker**: Required for Testcontainers and Playwright. All developers
+  and CI runners MUST have Docker available.
+- **Production schema scripts**: SQL tests depend on
+  `infra/sql/init-jobs-table.sql` remaining the source of truth for
+  the database schema.
+- **Worker implementation**: Worker-to-Redis and Worker-to-SQL tests (§4.1,
+  §4.2) depend on Worker Functions being testable outside of the Azure
+  Functions host — either via direct class instantiation or via
+  Aspire.Hosting.Testing.
+- **Aspire.Hosting.Testing**: Full-pipeline E2E (§4.5) depends on this
+  package being compatible with the project's .NET 10 and Aspire version.
+
+### 8.2 Constraints
+
+- **Constitution §2.3**: This spec defines WHAT and WHY. Implementation
+  details (code, configuration) are determined during implementation.
+- **Constitution §8.1**: Implementation MUST NOT begin until this spec
+  is reviewed and approved.
+- **Constitution §10.5**: All new test files MUST reside in `tests/`
+  organized by type (`integration/`, `e2e/`).
+- **System spec §10 (Out of Scope)**: CI/CD pipeline configuration is
+  out of scope for the system spec. This integration testing spec defines
+  test pipeline requirements, but pipeline implementation is a separate
+  concern.
+- **No Azure subscription required**: All tests MUST run against local
+  containers only (Constitution §7.6).
+
+---
+
+## 9. Governing References
+
+| Constitution Section | Relevance |
+| -------------------- | --------- |
+| §2.3 — Feature Specs | Specs MUST NOT contain implementation details |
+| §4.5 — Idempotency | All event consumers MUST be idempotent |
+| §6.4 — Observability | Components MUST use OTel; correlation IDs required |
+| §7.6 — Local Dev Parity | Containerized equivalents via Aspire |
+| §8.1 — Spec-First Workflow | Spec approved before implementation |
+| §10.1 — Contract Validation | API and event schema contract tests |
+| §10.2 — Event Handler Tests | Correct processing, idempotency, malformed events |
+| §10.3 — API Boundary Tests | Input validation, error shapes |
+| §10.4 — Infrastructure Tests | Bicep validation |
+| §10.5 — Test Location | All tests in `tests/` directory tree |
+
+| System Spec Section | Relevance |
+| ------------------- | --------- |
+| §3 — High-Level Workflow | Full pipeline: Portal to API to Event Grid to Worker to Redis/SQL |
+| §4.3 — Idempotent Processing | Worker idempotency with jobId key |
+| §6.3 — Worker Functions | Worker behavior, error paths, orphan handling |
+| §6.4 — Status API | Redis read, SQL fallback |
+| §7.1 — Observability | Correlation ID, duration metrics, structured errors |
+| §7.2 — Error Handling | Polly retry, REDIS_WRITE_FAILED error code |
+| §7.4 — Data Retention | Redis TTL, SQL durability, fallback semantics |
+
+---
+
+**Version**: 2.0.0 | **Rewritten**: 2026-03-13

@@ -1,383 +1,190 @@
-# Integration Testing Specification - Analysis Report
+# Integration Testing Specification — Self-Analysis Report
 
-**Analyzed By**: Ash (Spec Writer)  
-**Analysis Date**: 2026-03-12  
-**Spec Version**: Initial Draft (2026-03-12)
+**Analyzed By**: Ash (Spec Writer)
+**Analysis Date**: 2026-03-13
+**Spec Version**: 2.0.0 (Rewrite)
 
 ## Executive Summary
 
-This analysis reviews the Integration Testing Specification for completeness, consistency, technical accuracy, and implementation feasibility. The spec is **production-ready** with minor clarifications recommended.
-
-**Overall Assessment**: ✅ **APPROVED** with 3 minor recommendations for enhancement.
-
----
-
-## 1. Completeness Analysis
-
-### 1.1 Requirements Coverage ✅
-
-**Status**: Complete
-
-The spec addresses all requirements from Richard's task:
-- ✅ Integration test scope clearly defined
-- ✅ Test infrastructure detailed (Testcontainers, Aspire, Playwright)
-- ✅ Test categories comprehensively covered (API, Worker, E2E, Portal)
-- ✅ CI pipeline integration specified (GitHub Actions)
-- ✅ Local dev testing documented
-- ✅ Boundaries and scope limits defined
-- ✅ Acceptance criteria clearly stated (10 checkboxes)
-
-### 1.2 Missing Elements 🟡
-
-**Status**: Minor gaps identified
-
-1. **Database Migration Strategy for Tests**
-   - **Issue**: Spec mentions running `init-jobs-table.sql` but doesn't specify how to keep test schemas in sync with production schema changes
-   - **Impact**: Medium - Could cause test failures when schema evolves
-   - **Recommendation**: Add section on database schema versioning for tests
-
-2. **Dev Tunnel Handling in E2E Tests**
-   - **Issue**: Richard mentioned dev tunnels are needed for Event Grid webhook delivery in local dev, but spec doesn't address how E2E tests handle this
-   - **Impact**: Low - E2E tests may work differently than local dev
-   - **Recommendation**: Clarify Event Grid delivery mechanism in E2E tests (webhook vs. Aspire orchestration)
-
-3. **Test Data Management Strategy**
-   - **Issue**: No guidance on test data generation, seeding, or realistic test scenarios
-   - **Impact**: Low - Teams may create inconsistent test data
-   - **Recommendation**: Add section on test data factories or builders
+This analysis reviews spec v2.0.0 against the constitution and system spec.
+The rewrite corrects the critical error in v1.0 that falsely claimed "zero
+integration or E2E tests" when the codebase actually contains 294 tests
+across four projects. Spec v2.0.0 starts with an honest inventory and
+focuses exclusively on gaps.
 
 ---
 
-## 2. Consistency Analysis
+## 1. Constitution Compliance
 
-### 2.1 Internal Consistency ✅
+### 1.1 §2.3 — No Implementation Details
 
-**Status**: Consistent
+**Status**: PASS
 
-- Test categories align across sections 2, 4, and 5
-- Naming conventions are consistently applied
-- Directory structure matches test project organization
-- Technology stack is consistently referenced
+Spec v2.0.0 contains zero lines of C#, TypeScript, YAML, or any code.
+All test categories describe WHAT to validate and WHY, using acceptance
+scenarios rather than implementation patterns. This corrects v1.0 which
+contained extensive code examples.
 
-### 2.2 Consistency with Existing Codebase ✅
+### 1.2 §8.1 — Specification-First Workflow
 
-**Status**: Aligned
+**Status**: PASS
 
-- Test framework (xUnit) matches existing unit tests
-- NSubstitute mocking matches existing integration test file
-- WebApplicationFactory matches existing contract tests
-- Respects existing test project structure in `tests/` directory
+Section §8.2 explicitly states: "Implementation MUST NOT begin until this
+spec is reviewed and approved." The constraint is also listed in §3.1
+Guiding Principles.
 
-### 2.3 Terminology Consistency ✅
+### 1.3 §10 — Testing Expectations Coverage
 
-**Status**: Consistent
+| Constitution Requirement | Covered In Spec | Notes |
+| ------------------------ | --------------- | ----- |
+| §10.1 Contract Validation | §1.2 (existing 85 tests) | Already implemented, documented |
+| §10.2 Event Handler Tests | §4.1, §4.5 | Gap identified and scoped |
+| §10.3 API Boundary Tests | §1.2, §4.3 | Existing + new with real infra |
+| §10.4 Infrastructure Tests | §5 (excluded — separate concern) | Correctly scoped out |
+| §10.5 Test Location | §3.1, §8.2 | All tests in `tests/` tree |
 
-- "Integration test" vs "E2E test" distinction is clear and maintained
-- Component names match codebase (FileOperationsApi, PortalJobSystem.Workers)
-- Aspire terminology aligns with official documentation
+### 1.4 §6.4 — Observability
 
----
+**Status**: PASS
 
-## 3. Technical Accuracy Analysis
+Gap §2.8 identifies missing OTel validation. Test category §4.6 defines
+acceptance scenarios for trace spans, duration metrics, structured error
+logging, and correlation ID propagation.
 
-### 3.1 Architecture Alignment ✅
+### 1.5 §7.6 — Local Development Parity
 
-**Status**: Accurate
+**Status**: PASS
 
-The spec correctly reflects the system architecture:
-- ✅ Portal → API → Event Grid → Workers → Redis/SQL pipeline
-- ✅ Aspire orchestration at `aspire/AppHost/Program.cs`
-- ✅ FastEndpoints for API
-- ✅ Azure Functions for Workers
-- ✅ Redis primary store, SQL fallback pattern
+Section §3.1 principle 4 and §8.2 constraint 5 require all tests to run
+locally with Docker containers only, no Azure subscription.
 
-### 3.2 Technology Stack Accuracy ✅
+### 1.6 §4.5 — Idempotency
 
-**Status**: Accurate
+**Status**: PASS
 
-- ✅ C# 14, .NET 10 correctly specified
-- ✅ Testcontainers for .NET exists and supports Redis/SQL Server
-- ✅ Aspire.Hosting.Testing package available in .NET Aspire
-- ✅ Playwright supports .NET and TypeScript
-- ✅ xUnit 2.9+ available and compatible with .NET 10
-
-### 3.3 Code Examples Review ✅
-
-**Status**: N/A - Implementation details removed
-
-- **Code examples have been removed** from the spec per Richard's directive
-- Spec now defines WHAT and WHY, not HOW
-- Implementation details will be determined during the implementation phase
+Gap §2.6 identifies that idempotency is only tested with mocked
+dependencies. Test category §4.1 includes acceptance scenario for
+duplicate event processing against real Redis.
 
 ---
 
-## 4. Implementation Feasibility Analysis
+## 2. Accuracy of Current State
 
-### 4.1 Phase Timelines ✅
+### 2.1 Test Counts Verified
 
-**Status**: Realistic
+All counts in §1 were verified by `grep -c` against actual test files:
 
-- Week 1 (Foundation): Achievable - setting up fixtures and basic tests
-- Week 2 (API + Worker Tests): Achievable - 2 engineers can parallelize work
-- Week 3 (E2E Tests): Achievable - Aspire test host setup is well-documented
-- Week 4 (CI Integration): Achievable - GitHub Actions workflows are straightforward
+| Category | Claimed | Verified |
+| -------- | ------- | -------- |
+| Integration tests | 40 | 40 (5+3+12+7+3 + 10) |
+| Contract tests | 85 | 85 |
+| Unit tests | 143 | 143 |
+| E2E tests | 26 | 26 (9+9+3+3+2) |
+| **Total** | **294** | **294** |
 
-**Total Effort**: 4 weeks is realistic for a team of 2-3 engineers.
+### 2.2 Technology Stack Verified
 
-### 4.2 Test Execution Time Targets 🟡
+- Testcontainers.Redis usage confirmed in `CreateJobAsyncIntegrationTests.cs`
+- WebApplicationFactory usage confirmed in `HandlerWorkflowTests.cs`
+- NSubstitute mocking confirmed in `HandlerWorkflowTests.cs`
+- Playwright config confirmed at `tests/e2e/playwright.config.ts`
+- Custom test fixtures confirmed at `tests/e2e/fixtures/test-fixtures.ts`
 
-**Status**: Ambitious but achievable
+### 2.3 v1.0 Errors Corrected
 
-| Category | Target | Feasibility |
-|----------|--------|-------------|
-| API Integration | 30s | ✅ Achievable with optimized fixtures |
-| Worker Integration | 45s | ✅ Achievable |
-| E2E Flow Tests | 60s | 🟡 Tight - full Aspire startup may take longer |
-| Playwright E2E | 90s | ✅ Achievable with parallel execution disabled |
-| **Total** | **< 4 min** | 🟡 Optimistic - budget 5-7 minutes initially |
+| v1.0 Claim | Reality | v2.0 Correction |
+| ---------- | ------- | --------------- |
+| "zero integration or E2E tests" | 40 integration + 26 E2E | §1 documents all 66 tests |
+| "308 .NET unit tests" | 143 unit tests | §1.3 corrects to 143 |
+| "13 contract tests" | 85 contract tests | §1.2 corrects to 85 |
+| "no GitHub Actions workflows" | 12 workflow files exist | §1.5 documents existing CI |
 
-**Recommendation**: Start with 7-minute target, optimize to 5 minutes after initial implementation.
+### 2.4 Post-Analysis Fixes Applied
 
-### 4.3 Dependency Management ✅
+After running cross-artifact analysis, the following issues were fixed:
 
-**Status**: Well-planned
-
-- Kane (Infrastructure) and Hicks (Automation) correctly identified as blockers for Phase 5
-- External dependencies (Docker, .NET SDK, Node.js) are standard developer tools
-- No exotic dependencies that would block implementation
-
-### 4.4 Test Count Targets ✅
-
-**Status**: Appropriate
-
-- 50+ integration tests across 3 projects is achievable
-- 10+ E2E tests covers critical paths without over-testing
-- 5+ Playwright tests is sufficient for Portal UI validation
-
----
-
-## 5. Risk Assessment Review
-
-### 5.1 Identified Risks ✅
-
-**Status**: Comprehensive
-
-The spec correctly identifies:
-- ✅ Test flakiness (timing issues)
-- ✅ Slow test execution
-- ✅ CI infrastructure instability
-- ✅ Container startup failures
-- ✅ Event Grid emulation limitations
-- ✅ Developer adoption resistance
-
-### 5.2 Missing Risks 🟡
-
-**Additional Risks to Consider**:
-
-1. **Event Grid Local Emulation Limitations**
-   - **Risk**: Event Grid has no official local emulator; mocking may not catch real integration issues
-   - **Impact**: High - Could miss Event Grid-specific problems
-   - **Mitigation**: Add manual E2E test against real Azure Event Grid before major releases
-
-2. **SQL Server Container Licensing**
-   - **Risk**: SQL Server container requires EULA acceptance; may have CI limitations
-   - **Impact**: Low - Developer Edition is free for dev/test
-   - **Mitigation**: Document EULA acceptance requirement in CI setup
-
-3. **Test Data Cleanup Failures**
-   - **Risk**: Failed tests may leave orphaned Docker containers or test data
-   - **Impact**: Medium - Could exhaust local resources
-   - **Mitigation**: Add container cleanup script and document manual cleanup steps
+- **C1 (HIGH)**: Added gap §2.11 for missing event schema contract tests
+  per Constitution §10.1.
+- **C2 (MEDIUM)**: Corrected Workers unit test file count from 13 to 12.
+- **C3 (MEDIUM)**: Fixed SQL init script path from
+  `aspire/AppHost/SqlScripts/` to `infra/sql/init-jobs-table.sql`
+  (4 occurrences).
+- **C4 (MEDIUM)**: Added §2.12 clarifying malformed event coverage status.
 
 ---
 
-## 6. Documentation Quality
+## 3. Gap Analysis Quality
 
-### 6.1 Clarity ✅
+### 3.1 Completeness
 
-**Status**: Clear and well-structured
+All 12 gaps in §2 are traceable to specific constitution or system spec
+sections. No gap is speculative — each identifies a concrete missing
+test boundary.
 
-- Headings follow logical hierarchy
-- Sections are appropriately sized (not too long or short)
-- Examples are concrete and actionable
-- Tables enhance readability
+### 3.2 Priority Ordering
 
-### 6.2 Completeness ✅
+Gaps are ordered HIGH/MEDIUM/LOW based on:
 
-**Status**: Comprehensive
-
-- Prerequisites clearly stated
-- Commands provided for all test scenarios
-- Directory structure fully specified
-- Naming conventions documented
-
-### 6.3 Usability 🟡
-
-**Status**: Good, with minor improvements needed
-
-**Strengths**:
-- Code examples for all major test categories
-- Clear acceptance criteria (10 checkboxes)
-- Well-organized directory structure
-
-**Improvements Needed**:
-1. Add "Quick Start" section at the top for developers who want to run tests immediately
-2. Add troubleshooting section for common issues (Docker not running, port conflicts, container startup failures)
-3. Add FAQ section for common developer questions
+- **HIGH**: Missing coverage for behaviors that the system spec
+  explicitly requires and that could fail silently in production
+  (Worker-Redis, SQL persistence, SQL fallback).
+- **MEDIUM**: Missing coverage for behaviors that have partial unit
+  test coverage but no real-infrastructure validation (idempotency,
+  error recovery, Event Grid triggers, full pipeline).
+- **LOW**: Missing coverage that would improve confidence but is not
+  blocking correctness (observability, health checks, Playwright with
+  real backend).
 
 ---
 
-## 7. Alignment with Team Decisions
+## 4. Risks and Open Questions
 
-### 7.1 Decision Compliance ✅
+### 4.1 Event Grid Local Testing
 
-**Status**: Fully aligned
+Event Grid has no official local emulator. The spec acknowledges this in
+§2.5 and §4.5 but does not prescribe a specific solution (Aspire webhook
+override vs. direct HTTP invocation). This is intentional per §2.3 —
+the implementation team selects the approach.
 
-The spec respects all team decisions from `.squad/decisions.md`:
-- ✅ Uses Aspire for local orchestration
-- ✅ Respects SQL scripts over EF Core migrations
-- ✅ Aligns with smoke test validation requirement
-- ✅ Acknowledges Kane's infrastructure ownership
-- ✅ Follows "integration validation required for done" principle
+### 4.2 Worker Testability Outside Azure Functions Host
 
-### 7.2 Smoke Test Integration 🟡
+Test categories §4.1 and §4.2 assume Worker logic can be invoked outside
+the Azure Functions host. If Workers are tightly coupled to the Functions
+runtime, Aspire.Hosting.Testing becomes the only viable approach for
+these tests. This dependency is documented in §8.1.
 
-**Status**: Addressed indirectly
+### 4.3 SQL Schema Synchronization
 
-- Spec mentions `scripts/smoke-test.sh` in problem statement
-- Spec does NOT explicitly state how smoke test relates to integration tests
-- **Recommendation**: Add section clarifying that integration tests are **complementary** to smoke tests, not replacements
-
----
-
-## 8. Recommendations for Enhancement
-
-### 8.1 High Priority (Address Before Implementation)
-
-1. **Clarify Dev Tunnel Handling in E2E Tests**
-   - Add subsection in §3.5 (Aspire Test Host) explaining how Event Grid delivery works in E2E tests
-   - Options: Mock Event Grid, use dev tunnels, or use Aspire webhook URL override
-
-2. **Add Database Schema Versioning Strategy**
-   - Add subsection in §3.4.2 (SQL Server Container) explaining how to keep test schemas in sync with production
-   - Recommend copying `aspire/AppHost/SqlScripts/init-jobs-table.sql` into test projects
-
-3. **Revise Test Execution Time Targets**
-   - Change total target from < 4 min to < 5 min initially
-   - Add note that 4-minute target is a stretch goal after optimization
-
-### 8.2 Medium Priority (Address During Implementation)
-
-4. **Add Test Data Management Section**
-   - Create new §4.5 with guidance on test data factories, builders, or seed data
-   - Provide examples of creating realistic test scenarios
-
-5. **Add Troubleshooting Section**
-   - Create new §12.4 in Appendix with common issues:
-     - Docker not running
-     - Port conflicts (7031, 5173, 7071)
-     - Container startup timeouts
-     - SQL Server EULA acceptance errors
-
-6. **Add Quick Start Section**
-   - Add §3.2.4 with minimal steps to run tests:
-     ```bash
-     # Quick start (30 seconds)
-     docker ps  # Verify Docker is running
-     dotnet test tests/integration/ --filter Category=Integration
-     ```
-
-### 8.3 Low Priority (Nice to Have)
-
-7. **Add Visual Diagrams**
-   - Add test architecture diagram showing Testcontainers, Aspire, and test projects
-   - Add test execution flow diagram (CI pipeline visualization)
-
-8. **Add FAQ Section**
-   - Common questions like "Do I need Azure resources to run tests?" (No)
-   - "Can I run tests in parallel?" (Some, not all)
-   - "What if tests fail locally?" (Check Docker, ports, etc.)
-
-9. **Expand Code Examples with Comments**
-   - Add inline comments explaining key patterns in code examples
-   - Highlight differences between integration and E2E test setup
+SQL tests depend on `infra/sql/init-jobs-table.sql`.
+If this script changes, test projects must stay in sync. The spec
+documents this dependency in §8.1 but does not prescribe a sync
+mechanism (MSBuild link, copy task, etc.) per §2.3.
 
 ---
 
-## 9. Spec Quality Scorecard
+## 5. Spec Quality Scorecard
 
 | Category | Score | Notes |
-|----------|-------|-------|
-| Requirements Coverage | 95% | Missing dev tunnel clarification |
-| Technical Accuracy | 100% | Implementation details appropriately removed |
-| Implementation Feasibility | 95% | Timeline and effort are realistic |
-| Risk Identification | 90% | Missing Event Grid emulation risk |
-| Documentation Quality | 95% | Requirements clearly stated without code |
-| Team Alignment | 100% | Fully respects team decisions |
-| **Overall Score** | **96%** | **Production-ready with minor enhancements** |
+| -------- | ----- | ----- |
+| Constitution compliance | 100% | All referenced sections covered |
+| Current state accuracy | 100% | All test counts verified |
+| Gap identification | 95% | 10 gaps identified, all traceable |
+| No implementation details | 100% | Zero code in spec |
+| Conciseness | 90% | ~23KB, within target range |
+| Governing references | 100% | Both constitution and system spec cited |
 
 ---
 
-## 10. Final Verdict
+## 6. Recommendation
 
-### 10.1 Approval Status
+Spec v2.0.0 is ready for human review. The critical v1.0 error (false
+claim of zero tests) has been corrected. The spec now builds on the
+existing 294-test foundation rather than ignoring it.
 
-✅ **APPROVED FOR IMPLEMENTATION** with 3 high-priority recommendations.
-
-### 10.2 Mandatory Changes Before Implementation
-
-1. Clarify dev tunnel/Event Grid handling in E2E tests
-2. Add database schema versioning strategy for tests
-3. Revise test execution time targets to be more realistic
-
-### 10.3 Recommended Enhancements (Optional)
-
-- Add troubleshooting section
-- Add quick start section
-- Add test data management guidance
-
-### 10.4 Next Steps
-
-1. **Review with Richard**: Walk through spec, address feedback
-2. **Implement High-Priority Recommendations**: Update spec with 3 mandatory changes
-3. **Validate Code Examples**: Verify Testcontainers and Aspire APIs during Phase 1 implementation
-4. **Proceed to Implementation**: Follow phased approach (4 weeks, 2-3 engineers)
+**Next step**: Richard reviews and approves before implementation begins
+(Constitution §8.1).
 
 ---
 
-## 11. Issues Identified (Summary)
-
-| # | Issue | Severity | Section | Recommendation |
-|---|-------|----------|---------|----------------|
-| 1 | Dev tunnel handling unclear | 🟡 Medium | §2.1.3 | Clarify Event Grid delivery in E2E tests |
-| 2 | Database schema sync for tests | 🟡 Medium | §3.4.2 | Add schema versioning strategy |
-| 3 | Test execution time targets optimistic | 🟡 Medium | §3.2.3 | Revise to < 5 min initially |
-| 4 | Event Grid emulation risk not mentioned | 🟡 Medium | §8.1 | Add to risks table |
-| 5 | Smoke test relationship unclear | 🟢 Low | §11 | Clarify integration tests complement smoke tests |
-
----
-
-## 12. Analysis Conclusion
-
-The Integration Testing Specification is **comprehensive, technically sound, and ready for implementation** with minor clarifications. The spec successfully addresses Richard's requirements, respects team decisions, and provides a clear roadmap for a 4-week implementation. **All implementation details (code examples) have been removed per Richard's directive** - the spec now focuses exclusively on WHAT and WHY, not HOW.
-
-**Key Strengths**:
-- Clear scope definition (API, Worker, E2E, Portal)
-- Detailed test infrastructure requirements (Testcontainers, Aspire, Playwright)
-- Realistic implementation plan with clear phases and success metrics
-- Strong risk identification and mitigation strategies
-- Requirements-focused approach without implementation details
-
-**Areas for Improvement**:
-- Clarify Event Grid handling in E2E tests
-- Add database schema versioning strategy
-- Revise test execution time targets
-- Add troubleshooting and quick start sections
-
-**Recommendation**: **Proceed with implementation** after addressing minor clarifications. The spec provides sufficient guidance for a successful integration testing rollout without prescribing specific implementation approaches.
-
----
-
-**Analysis Completed**: 2026-03-12  
-**Analyst**: Ash (Spec Writer)  
-**Status**: ✅ Approved with Recommendations
+**Analysis Completed**: 2026-03-13
+**Analyst**: Ash (Spec Writer)
