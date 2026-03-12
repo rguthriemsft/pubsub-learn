@@ -41,3 +41,16 @@
 - Developer adoption resistance (mitigate with documentation, training)
 
 **Implementation Plan**: 4 weeks, 5 phases (Foundation, API Tests, Worker Tests, E2E Tests, CI Integration)
+
+## 2026-03-12 - Spec Directive: No Implementation Code
+
+**Directive from Richard**: Specifications must define WHAT and WHY, not HOW. Code examples, class names, method signatures, and other implementation details belong in the implementation phase, not the specification.
+
+**Applied to**: `specs/integration-testing/spec.md`
+- Removed all C# code blocks (```csharp)
+- Removed all GitHub Actions YAML code blocks
+- Removed class names, method signatures, using statements, and attribute decorators
+- Replaced code examples with descriptive requirements written in plain language
+- Kept: test categories, acceptance criteria, infrastructure decisions, scope boundaries, success criteria, directory structure recommendations, CI pipeline requirements (WHAT needs to happen, not YAML HOW)
+
+**Principle**: Lambert (or any implementation engineer) will write the actual code based on requirements. The spec defines requirements; the implementation plan defines approach; code belongs in the codebase.

@@ -3315,3 +3315,73 @@ Future agents can now:
 ### Decision 6: ADR Required Before New Architectural Patterns
 **Approved** — Any new architectural pattern requires a decision record in `.squad/decisions/` BEFORE implementation begins. Lambert writes the ADR; Ripley approves.
 
+# Decision: Specifications Must Not Contain Implementation Code
+
+**Date**: 2026-03-12  
+**Decided By**: Richard Guthrie (Product Owner)  
+**Documented By**: Ash (Spec Writer)  
+**Status**: Active
+
+## Context
+
+During review of `specs/integration-testing/spec.md`, Richard identified that the spec contained C# code examples, GitHub Actions YAML, class names, method signatures, and other implementation details. This violated the core principle that **specs define WHAT and WHY, not HOW**.
+
+## Decision
+
+**All specifications SHALL:**
+1. Define requirements in plain language (WHAT needs to be built)
+2. Explain the rationale and business value (WHY we're building it)
+3. **NOT** include code examples, snippets, or implementation details (HOW to build it)
+4. **NOT** include class names, method signatures, using statements, or language-specific constructs
+5. **NOT** include CI/CD pipeline code (YAML, scripts, etc.) - state requirements instead
+
+**Specifications MAY include:**
+- Test categories and what they validate
+- Acceptance criteria
+- Infrastructure decisions (tools and technologies - the WHAT, not the HOW to configure them)
+- Scope boundaries (what to test vs not test)
+- Success criteria and metrics
+- Directory structure recommendations (organizational guidance, not code structure)
+- CI pipeline requirements (what needs to happen, not the implementation YAML)
+
+## Rationale
+
+1. **Separation of Concerns**: Specs define requirements. Implementation plans define approach. Code belongs in the codebase.
+2. **Flexibility**: Implementation engineers (like Lambert) should have freedom to implement requirements in the best way possible without being constrained by example code in specs.
+3. **Maintenance**: Code examples in specs quickly become stale and out of sync with actual implementation.
+4. **Clarity**: Descriptive requirements are often clearer than code examples, especially for non-technical stakeholders.
+
+## Example Transformation
+
+**BEFORE (spec with code)**:
+```csharp
+public class RedisFixture : IAsyncLifetime
+{
+    private RedisContainer? _redisContainer;
+    public string ConnectionString { get; private set; } = string.Empty;
+    // ... implementation details
+}
+```
+
+**AFTER (spec with requirements)**:
+> Tests SHALL use Testcontainers to:
+> - Start Redis 7 Alpine container with random host port
+> - Provide connection string to tests
+> - Automatically dispose container after tests complete
+
+## Impact
+
+- **Ash (Spec Writer)**: Must write specs in requirements language, not implementation language
+- **Lambert (Backend Engineer)**: Receives clearer requirements without being constrained by example code
+- **All Specs**: Existing specs with code examples should be reviewed and cleaned up as needed
+
+## Related Decisions
+
+- This decision aligns with the principle that specs are requirements documents, not design documents
+- Implementation details belong in implementation plans or directly in code with proper documentation
+
+## Enforcement
+
+- Ash will ensure all future specs follow this pattern
+- Code reviews should catch implementation details creeping into specs
+- When in doubt, ask: "Does this define WHAT/WHY or HOW?" If HOW, it doesn't belong in the spec.

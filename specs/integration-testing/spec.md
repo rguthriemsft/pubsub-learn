@@ -104,42 +104,25 @@ Integration testing is "done" when:
 
 #### 3.2.2 Running Integration Tests Locally
 
-```bash
-# Run all integration tests
-dotnet test tests/integration/ --filter Category=Integration
-
-# Run API integration tests only
-dotnet test tests/integration/FileOperations.Integration.Tests/ --filter Category=ApiIntegration
-
-# Run worker integration tests only
-dotnet test tests/integration/Workers.Integration.Tests/ --filter Category=WorkerIntegration
-
-# Run E2E tests only
-dotnet test tests/e2e/ --filter Category=E2E
-
-# Run Playwright tests
-cd tests/e2e/Portal.E2E.Tests
-npm install
-npx playwright test
-```
+Developers SHALL be able to run integration tests using standard dotnet test commands with category filters:
+- Run all integration tests
+- Run API integration tests only
+- Run worker integration tests only
+- Run E2E tests only
+- Run Playwright tests using npm/npx commands
 
 #### 3.2.3 Quick Start (30 Seconds)
 
 For developers who want to run integration tests immediately:
 
-```bash
-# Step 1: Verify Docker is running
-docker ps
+1. Verify Docker is running
+2. Run integration tests (Testcontainers will handle Redis/SQL setup automatically)
 
-# Step 2: Run integration tests (Testcontainers will handle Redis/SQL setup)
-dotnet test tests/integration/ --filter Category=Integration
-
-# That's it! Testcontainers automatically:
-# - Pulls Redis and SQL Server images (first run only)
-# - Starts containers with random ports
-# - Runs tests against real dependencies
-# - Cleans up containers after tests complete
-```
+Testcontainers SHALL automatically:
+- Pull Redis and SQL Server images (first run only)
+- Start containers with random ports
+- Run tests against real dependencies
+- Clean up containers after tests complete
 
 **Expected Output**: Tests should complete in 2-3 minutes on first run (image pull), 30-60 seconds on subsequent runs.
 
@@ -159,134 +142,45 @@ dotnet test tests/integration/ --filter Category=Integration
 
 #### 3.3.1 GitHub Actions Workflow
 
-Integration tests will run in GitHub Actions using the following strategy:
+Integration tests SHALL run in GitHub Actions with the following requirements:
 
-```yaml
-# .github/workflows/integration-tests.yml
-name: Integration Tests
+**Trigger Conditions**:
+- On pull requests to main branch
+- On pushes to main branch
 
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+**Service Dependencies**:
+- Redis container (redis:7-alpine on port 6379)
+- SQL Server container (mcr.microsoft.com/mssql/server:2025-latest on port 1433 with EULA acceptance)
 
-jobs:
-  integration-tests:
-    runs-on: ubuntu-latest
-    
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-      
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2025-latest
-        env:
-          ACCEPT_EULA: Y
-          SA_PASSWORD: YourStrong!Passw0rd
-        ports:
-          - 1433:1433
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      
-      - name: Restore dependencies
-        run: dotnet restore
-      
-      - name: Build
-        run: dotnet build --no-restore
-      
-      - name: Run Integration Tests
-        run: dotnet test tests/integration/ --no-build --verbosity normal --filter Category=Integration
-        env:
-          ConnectionStrings__Redis: localhost:6379
-          ConnectionStrings__SqlDatabase: Server=localhost,1433;Database=portaldb;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True
-      
-      - name: Run E2E Tests
-        run: dotnet test tests/e2e/ --no-build --verbosity normal --filter Category=E2E
-```
+**Test Execution**:
+- Run integration tests with category filter
+- Run E2E tests separately
+- Provide connection strings via environment variables
 
 #### 3.3.2 Test Isolation Strategy
 
 - **Database Isolation**: Each test class uses a unique database name or schema
 - **Redis Isolation**: Each test uses a unique key prefix (e.g., `test:{guid}:*`)
 - **Parallel Execution**: xUnit test classes run in parallel with isolated dependencies
-- **Cleanup**: `IAsyncLifetime` ensures teardown of test data after each test
+- **Cleanup**: Tests SHALL ensure teardown of test data after each test
 
 ### 3.4 Testcontainers Configuration
 
 #### 3.4.1 Redis Container
 
-```csharp
-public class RedisFixture : IAsyncLifetime
-{
-    private RedisContainer? _redisContainer;
-    
-    public string ConnectionString { get; private set; } = string.Empty;
-    
-    public async Task InitializeAsync()
-    {
-        _redisContainer = new RedisBuilder()
-            .WithImage("redis:7-alpine")
-            .WithPortBinding(6379, assignRandomHostPort: true)
-            .Build();
-        
-        await _redisContainer.StartAsync();
-        ConnectionString = _redisContainer.GetConnectionString();
-    }
-    
-    public async Task DisposeAsync()
-    {
-        if (_redisContainer is not null)
-        {
-            await _redisContainer.DisposeAsync();
-        }
-    }
-}
-```
+Tests SHALL use Testcontainers to:
+- Start Redis 7 Alpine container with random host port
+- Provide connection string to tests
+- Automatically dispose container after tests complete
 
 #### 3.4.2 SQL Server Container
 
-```csharp
-public class SqlServerFixture : IAsyncLifetime
-{
-    private MsSqlContainer? _sqlContainer;
-    
-    public string ConnectionString { get; private set; } = string.Empty;
-    
-    public async Task InitializeAsync()
-    {
-        _sqlContainer = new MsSqlBuilder()
-            .WithImage("mcr.microsoft.com/mssql/server:2025-latest")
-            .WithPassword("YourStrong!Passw0rd")
-            .WithPortBinding(1433, assignRandomHostPort: true)
-            .Build();
-        
-        await _sqlContainer.StartAsync();
-        ConnectionString = _sqlContainer.GetConnectionString();
-        
-        // Run initialization script
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "SqlScripts", "init-jobs-table.sql");
-        var script = await File.ReadAllTextAsync(scriptPath);
-        await _sqlContainer.ExecScriptAsync(script);
-    }
-    
-    public async Task DisposeAsync()
-    {
-        if (_sqlContainer is not null)
-        {
-            await _sqlContainer.DisposeAsync();
-        }
-    }
-}
-```
+Tests SHALL use Testcontainers to:
+- Start SQL Server 2025 container with strong password
+- Use random host port binding
+- Execute initialization script from `SqlScripts/init-jobs-table.sql`
+- Provide connection string to tests
+- Automatically dispose container after tests complete
 
 #### 3.4.3 Database Schema Versioning Strategy
 
@@ -295,940 +189,543 @@ public class SqlServerFixture : IAsyncLifetime
 **Solution**: Copy the production schema initialization script into each test project:
 
 1. **Source of Truth**: `aspire/AppHost/SqlScripts/init-jobs-table.sql` is the production schema
-2. **Test Projects**: Each integration test project copies this script to `SqlScripts/init-jobs-table.sql`
-3. **Build Configuration**: Add to `.csproj`:
-   ```xml
-   <ItemGroup>
-     <None Include="SqlScripts\**" CopyToOutputDirectory="PreserveNewest" />
-   </ItemGroup>
-   ```
+2. **Test Projects**: Each integration test project SHALL copy this script to `SqlScripts/init-jobs-table.sql`
+3. **Build Configuration**: Test projects SHALL be configured to copy SQL scripts to output directory
 4. **Maintenance**: When production schema changes, update the script in `aspire/AppHost/SqlScripts/`, then copy to test projects
 
-**Alternative Approach**: Use MSBuild to automatically copy the script from Aspire AppHost during build:
-```xml
-<ItemGroup>
-  <None Include="..\..\aspire\AppHost\SqlScripts\init-jobs-table.sql" 
-        Link="SqlScripts\init-jobs-table.sql" 
-        CopyToOutputDirectory="PreserveNewest" />
-</ItemGroup>
-```
-
-This ensures test schemas are always in sync with production schemas without manual copying.
+**Alternative Approach**: Use build tooling to automatically link or copy the script from Aspire AppHost during build to ensure test schemas are always in sync with production schemas without manual copying.
 
 ### 3.5 Aspire Test Host
 
-For tests that require full service orchestration:
-
-```csharp
-public class AspireTestHostFixture : IAsyncLifetime
-{
-    private DistributedApplication? _app;
-    
-    public HttpClient ApiClient { get; private set; } = null!;
-    public string RedisConnectionString { get; private set; } = string.Empty;
-    public string SqlConnectionString { get; private set; } = string.Empty;
-    
-    public async Task InitializeAsync()
-    {
-        var appHost = await DistributedApplicationTestingBuilder
-            .CreateAsync<Projects.AppHost>();
-        
-        _app = await appHost.BuildAsync();
-        await _app.StartAsync();
-        
-        var api = _app.GetResource<IResourceWithEndpoints>("file-operations-api");
-        ApiClient = _app.CreateHttpClient("file-operations-api");
-        
-        var redis = _app.GetResource("redis");
-        RedisConnectionString = await redis.GetConnectionStringAsync();
-        
-        var sql = _app.GetResource("SqlDatabase");
-        SqlConnectionString = await sql.GetConnectionStringAsync();
-    }
-    
-    public async Task DisposeAsync()
-    {
-        if (_app is not null)
-        {
-            await _app.DisposeAsync();
-        }
-    }
-}
-```
-
-**Important Notes**:
-- Code examples are illustrative and require validation against actual Aspire.Hosting.Testing and Testcontainers APIs during implementation
-- API syntax may differ slightly from examples; consult official documentation for exact method signatures
+For tests that require full service orchestration, the Aspire Test Host SHALL:
+- Create distributed application test builder from AppHost project
+- Build and start the distributed application
+- Provide HTTP clients for API endpoints
+- Provide connection strings for Redis and SQL resources
+- Automatically dispose application after tests complete
 
 #### 3.5.1 Event Grid Delivery in E2E Tests
 
-E2E tests use the same webhook URL override pattern as local development to deliver Event Grid events without requiring dev tunnels or real Azure Event Grid:
+**Challenge**: Event Grid webhook delivery requires publicly accessible URLs. In local dev, this requires dev tunnels. In E2E tests, this adds complexity.
 
-```csharp
-// In Aspire test host configuration
-var api = builder.AddProject<Projects.FileOperationsApi>("file-operations-api")
-    .WithEnvironment("EventGrid__WebhookUrl", 
-        "http://localhost:7071/runtime/webhooks/EventGrid?functionName=FileOperationFunction");
-```
+**Solution**: E2E tests SHALL use Aspire orchestration with webhook URL override to deliver events locally:
 
-This ensures that when the API publishes an event, it's delivered directly to the Workers function via HTTP webhook, simulating the Event Grid subscription behavior without requiring Azure resources or dev tunnels.
+1. **Test Host Configuration**: Configure Event Grid webhook URL to point to local worker endpoint
+2. **Event Delivery**: Events published to Event Grid are redirected to local Azure Functions worker
+3. **No Dev Tunnels Required**: E2E tests avoid dev tunnel dependency
+4. **Aspire Benefit**: Aspire orchestration handles service discovery and webhook URL configuration
 
-## 4. Test Categories and Examples
+This approach ensures E2E tests validate the complete job processing pipeline without external infrastructure dependencies.
+
+## 4. Test Categories and Test Scenarios
 
 ### 4.1 API Integration Tests
 
-**Test Project**: `tests/integration/FileOperations.Integration.Tests/`
-
 #### 4.1.1 Redis Integration Tests
 
-```csharp
-[Collection("ApiIntegration")]
-[Trait("Category", "Integration")]
-public class RedisJobRepositoryIntegrationTests : IClassFixture<RedisFixture>
-{
-    private readonly RedisFixture _redisFixture;
-    
-    [Fact]
-    public async Task CreateJobAsync_WithRealRedis_PersistsJobSuccessfully()
-    {
-        // Arrange
-        var options = new RedisJobRepository.Options(_redisFixture.ConnectionString);
-        var repository = new RedisJobRepository(options);
-        var correlationId = Guid.NewGuid();
-        
-        // Act
-        var jobId = await repository.CreateJobAsync(
-            "move", 
-            new { sourcePath = "/test.txt", destinationPath = "/test2.txt" },
-            correlationId);
-        
-        // Assert
-        var job = await repository.GetJobAsync(jobId);
-        Assert.NotNull(job);
-        Assert.Equal("move", job.Operation);
-        Assert.Equal(correlationId, job.CorrelationId);
-    }
-    
-    [Fact]
-    public async Task UpdateJobStatusAsync_WithRealRedis_UpdatesStatusSuccessfully()
-    {
-        // Arrange
-        var options = new RedisJobRepository.Options(_redisFixture.ConnectionString);
-        var repository = new RedisJobRepository(options);
-        var jobId = await repository.CreateJobAsync("create", new { path = "/test.txt" }, Guid.NewGuid());
-        
-        // Act
-        await repository.UpdateJobStatusAsync(jobId, "Processing", "File operation in progress");
-        
-        // Assert
-        var job = await repository.GetJobAsync(jobId);
-        Assert.Equal("Processing", job.Status);
-        Assert.Equal("File operation in progress", job.StatusMessage);
-    }
-}
-```
+Tests SHALL verify that the RedisJobRepository correctly:
+- Creates jobs in Redis with proper key structure and TTL
+- Retrieves jobs from Redis with correct deserialization
+- Updates job status in Redis
+- Deletes jobs from Redis
+- Handles Redis connection failures gracefully
+- Returns null when job doesn't exist
+
+**Required Test Scenarios**:
+- Job creation stores correct data with TTL
+- Job retrieval returns correct job data
+- Job update modifies status correctly
+- Job deletion removes key from Redis
+- Connection failure throws appropriate exception
 
 #### 4.1.2 SQL Fallback Integration Tests
 
-```csharp
-[Collection("ApiIntegration")]
-[Trait("Category", "Integration")]
-public class SqlJobFallbackReaderIntegrationTests : IClassFixture<SqlServerFixture>
-{
-    private readonly SqlServerFixture _sqlFixture;
-    
-    [Fact]
-    public async Task GetJobAsync_AfterRedisExpires_RetrievesFromSql()
-    {
-        // Arrange
-        var sqlOptions = new SqlJobFallbackReader.Options(_sqlFixture.ConnectionString);
-        var sqlReader = new SqlJobFallbackReader(sqlOptions);
-        
-        // Insert test job directly into SQL
-        var jobId = Guid.NewGuid();
-        await InsertTestJobIntoSql(jobId, "Completed", "File created successfully");
-        
-        // Act
-        var job = await sqlReader.GetJobAsync(jobId);
-        
-        // Assert
-        Assert.NotNull(job);
-        Assert.Equal("Completed", job.Status);
-        Assert.Equal("File created successfully", job.StatusMessage);
-    }
-}
-```
+Tests SHALL verify that the SqlJobFallbackReader correctly:
+- Retrieves jobs from SQL when Redis is unavailable
+- Returns correct job data from SQL database
+- Handles missing jobs appropriately
+- Handles SQL connection failures gracefully
+- Correctly queries the Jobs table with proper filtering
+
+**Required Test Scenarios**:
+- Job retrieval from SQL returns correct data
+- Missing job returns null
+- SQL connection failure throws appropriate exception
 
 #### 4.1.3 API Endpoint Integration Tests with Real Dependencies
 
-```csharp
-[Collection("ApiIntegration")]
-[Trait("Category", "Integration")]
-public class CreateEndpointIntegrationTests : IClassFixture<RedisFixture>, IClassFixture<SqlServerFixture>
-{
-    private readonly RedisFixture _redisFixture;
-    private readonly SqlServerFixture _sqlFixture;
-    
-    [Fact]
-    public async Task PostCreate_WithRealRedisAndMockedEventGrid_Returns202WithJobId()
-    {
-        // Arrange
-        var mockEventGrid = Substitute.For<IEventGridPublisher>();
-        
-        var factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.ConfigureTestServices(services =>
-                {
-                    services.AddJobsService(_redisFixture.ConnectionString, _sqlFixture.ConnectionString);
-                    services.AddSingleton(mockEventGrid);
-                });
-            });
-        
-        var client = factory.CreateClient();
-        
-        // Act
-        var response = await client.PostAsJsonAsync("/api/files/create", new
-        {
-            path = "/documents/test.txt",
-            content = "Integration test content"
-        });
-        
-        // Assert
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
-        
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var jobId = Guid.Parse(body.GetProperty("jobId").GetString()!);
-        
-        // Verify job was persisted to Redis
-        var redisOptions = new RedisJobRepository.Options(_redisFixture.ConnectionString);
-        var repository = new RedisJobRepository(redisOptions);
-        var job = await repository.GetJobAsync(jobId);
-        
-        Assert.NotNull(job);
-        Assert.Equal("create", job.Operation);
-        Assert.Equal("Pending", job.Status);
-        
-        // Verify Event Grid publish was called
-        await mockEventGrid.Received(1).SendEventAsync(
-            Arg.Is<EventGridEvent>(e => e.EventType == "JobCreated"), 
-            Arg.Any<CancellationToken>());
-    }
-}
-```
+Tests SHALL verify that API endpoints correctly integrate with Redis, SQL, and mocked Event Grid:
+- POST /api/jobs/{type} creates job in Redis and publishes event
+- GET /api/jobs/{id} retrieves job from Redis with SQL fallback
+- GET /api/jobs/{id}/status polls job status from Redis/SQL
+- POST returns 202 Accepted with correct Location header
+- Missing job returns 404 Not Found
+- Event Grid publishing is called with correct event data
+
+**Required Test Scenarios**:
+- Creating a "copy" job stores job in Redis and returns 202
+- Creating a "move" job stores job in Redis and returns 202
+- Retrieving existing job returns 200 with correct job data
+- Retrieving missing job returns 404
+- Event Grid publisher is called once per job creation
 
 ### 4.2 Worker Integration Tests
 
-**Test Project**: `tests/integration/Workers.Integration.Tests/`
-
 #### 4.2.1 Worker Pipeline Integration Tests
 
-```csharp
-[Collection("WorkerIntegration")]
-[Trait("Category", "Integration")]
-public class FileOperationFunctionIntegrationTests : IClassFixture<RedisFixture>, IClassFixture<SqlServerFixture>
-{
-    private readonly RedisFixture _redisFixture;
-    private readonly SqlServerFixture _sqlFixture;
-    
-    [Fact]
-    public async Task FileOperationFunction_WithValidEvent_ProcessesAndUpdatesStatus()
-    {
-        // Arrange
-        var jobId = Guid.NewGuid();
-        var correlationId = Guid.NewGuid();
-        
-        // Create job in Redis
-        var redisOptions = new RedisJobRepository.Options(_redisFixture.ConnectionString);
-        var repository = new RedisJobRepository(redisOptions);
-        await repository.CreateJobAsync(
-            "create", 
-            new { path = "/test.txt", content = "test" },
-            correlationId);
-        
-        // Build Event Grid event
-        var eventGridEvent = new EventGridEvent(
-            subject: $"/jobs/{jobId}",
-            eventType: "JobCreated",
-            dataVersion: "1.0",
-            data: new
-            {
-                jobId = jobId.ToString(),
-                operation = "create",
-                payload = new { path = "/test.txt", content = "test" },
-                correlationId = correlationId.ToString()
-            });
-        
-        // Create function instance with real dependencies
-        var function = CreateFunctionWithRealDependencies();
-        
-        // Act
-        await function.Run(eventGridEvent);
-        
-        // Assert - Verify Redis was updated
-        var job = await repository.GetJobAsync(jobId);
-        Assert.Equal("Completed", job.Status);
-        Assert.Contains("File created successfully", job.StatusMessage);
-        
-        // Assert - Verify SQL persistence
-        var sqlOptions = new SqlJobFallbackReader.Options(_sqlFixture.ConnectionString);
-        var sqlReader = new SqlJobFallbackReader(sqlOptions);
-        var persistedJob = await sqlReader.GetJobAsync(jobId);
-        Assert.NotNull(persistedJob);
-        Assert.Equal("Completed", persistedJob.Status);
-    }
-}
-```
+Tests SHALL verify that the Worker pipeline correctly:
+- Validates incoming events
+- Checks idempotency guard
+- Dispatches to correct operation handler
+- Updates job status in Redis
+- Persists completed job to SQL
+- Propagates correlation IDs through the pipeline
+
+**Required Test Scenarios**:
+- Valid "copy" event processes successfully
+- Valid "move" event processes successfully
+- Duplicate event is detected by idempotency guard
+- Invalid event data fails validation
+- Job status updates to "Processing" then "Completed"
+- Completed job is persisted to SQL
 
 #### 4.2.2 Worker Error Handling Integration Tests
 
-```csharp
-[Collection("WorkerIntegration")]
-[Trait("Category", "Integration")]
-public class WorkerErrorHandlingIntegrationTests : IClassFixture<RedisFixture>
-{
-    private readonly RedisFixture _redisFixture;
-    
-    [Fact]
-    public async Task Worker_WhenRedisDown_LogsErrorAndDoesNotCrash()
-    {
-        // Arrange - Stop Redis container to simulate failure
-        await _redisFixture.StopRedisAsync();
-        
-        var eventGridEvent = new EventGridEvent(
-            subject: $"/jobs/{Guid.NewGuid()}",
-            eventType: "JobCreated",
-            dataVersion: "1.0",
-            data: new { jobId = Guid.NewGuid().ToString(), operation = "create" });
-        
-        var function = CreateFunctionWithRedisConnectionString("localhost:9999"); // Invalid
-        
-        // Act & Assert - Should not throw, but should log error
-        await function.Run(eventGridEvent); // Should complete without exception
-        
-        // Verify error was logged (requires log capture setup)
-    }
-}
-```
+Tests SHALL verify that the Worker correctly handles errors:
+- Returns failure status for invalid events
+- Logs errors appropriately
+- Updates job status to "Failed" in Redis
+- Does not persist failed jobs to SQL
+- Includes error details in status
+
+**Required Test Scenarios**:
+- Invalid event data results in "Failed" status
+- Redis connection failure is handled
+- SQL persistence failure is handled
+- Error details are included in job status
 
 ### 4.3 End-to-End Flow Tests
 
-**Test Project**: `tests/e2e/JobProcessing.E2E.Tests/`
-
 #### 4.3.1 Full Job Processing Flow
 
-```csharp
-[Collection("E2E")]
-[Trait("Category", "E2E")]
-public class JobProcessingFlowTests : IClassFixture<AspireTestHostFixture>
-{
-    private readonly AspireTestHostFixture _aspireFixture;
-    
-    [Fact]
-    public async Task JobSubmission_ThroughFullPipeline_CompletesSuccessfully()
-    {
-        // Arrange
-        var client = _aspireFixture.ApiClient;
-        
-        // Act 1: Submit job
-        var createResponse = await client.PostAsJsonAsync("/api/files/create", new
-        {
-            path = "/e2e-test.txt",
-            content = "End-to-end test content"
-        });
-        
-        Assert.Equal(HttpStatusCode.Accepted, createResponse.StatusCode);
-        
-        var createBody = await createResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var jobId = Guid.Parse(createBody.GetProperty("jobId").GetString()!);
-        
-        // Act 2: Poll for completion (max 10 seconds)
-        var completed = false;
-        var attempts = 0;
-        string? finalStatus = null;
-        
-        while (!completed && attempts < 20)
-        {
-            await Task.Delay(500);
-            
-            var statusResponse = await client.GetAsync($"/api/jobs/{jobId}/status");
-            Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
-            
-            var statusBody = await statusResponse.Content.ReadFromJsonAsync<JsonElement>();
-            finalStatus = statusBody.GetProperty("status").GetString();
-            
-            if (finalStatus is "Completed" or "Failed")
-            {
-                completed = true;
-            }
-            
-            attempts++;
-        }
-        
-        // Assert
-        Assert.True(completed, "Job did not complete within 10 seconds");
-        Assert.Equal("Completed", finalStatus);
-    }
-}
-```
+Tests SHALL verify the complete job processing flow:
+- Portal submits job via API
+- API returns 202 Accepted with job ID
+- Job is created in Redis
+- Event is published to Event Grid
+- Worker receives event trigger
+- Worker processes job
+- Job status updates to "Completed"
+- Job is persisted to SQL
+- Portal can poll for job status
+
+**Required Test Scenario**:
+An end-to-end test SHALL submit a "copy" job, wait for processing completion (with timeout), verify job status transitions from Pending → Processing → Completed, and verify the completed job exists in both Redis and SQL.
 
 #### 4.3.2 Error Recovery Flow
 
-```csharp
-[Collection("E2E")]
-[Trait("Category", "E2E")]
-public class ErrorRecoveryFlowTests : IClassFixture<AspireTestHostFixture>
-{
-    [Fact]
-    public async Task EventGridFailure_Returns500AndCleansUpJob()
-    {
-        // Arrange - Configure Event Grid to fail
-        var client = _aspireFixture.ApiClient;
-        
-        // This test requires Event Grid mock that throws
-        // Implementation depends on Aspire test host configuration
-        
-        // Act
-        var response = await client.PostAsJsonAsync("/api/files/create", new
-        {
-            path = "/test.txt",
-            content = "test"
-        });
-        
-        // Assert
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(500, body.GetProperty("status").GetInt32());
-    }
-}
-```
+Tests SHALL verify error recovery behavior:
+- Invalid job submission returns appropriate error
+- Worker failure updates job status to "Failed"
+- Failed jobs are queryable via API
+- Correlation IDs are preserved through error paths
+
+**Required Test Scenario**:
+An end-to-end test SHALL submit a job with invalid data, verify the API returns an error response, and confirm that no job is created in Redis.
 
 ### 4.4 Portal E2E Tests (Playwright)
 
-**Test Project**: `tests/e2e/Portal.E2E.Tests/`
-
 #### 4.4.1 Playwright Configuration
 
-```typescript
-// playwright.config.ts
-import { defineConfig, devices } from '@playwright/test';
-
-export default defineConfig({
-  testDir: './tests',
-  timeout: 30 * 1000,
-  expect: {
-    timeout: 5000
-  },
-  fullyParallel: false, // Run sequentially for integration tests
-  retries: 1,
-  workers: 1,
-  reporter: [['html'], ['junit', { outputFile: 'test-results/junit.xml' }]],
-  use: {
-    baseURL: 'http://localhost:5173',
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
-  },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
-});
-```
+Playwright tests SHALL be configured to:
+- Use Chromium browser engine
+- Run in headless mode in CI
+- Capture screenshots on failure
+- Use configurable base URL for API and Portal
+- Disable parallelization to avoid port conflicts
 
 #### 4.4.2 Job Submission UI Test
 
-```typescript
-// tests/job-submission.spec.ts
-import { test, expect } from '@playwright/test';
+Tests SHALL verify that the Portal UI correctly:
+- Displays job submission form
+- Accepts job type selection
+- Shows loading state during submission
+- Displays success message with job ID
+- Provides link to job status page
 
-test.describe('Job Submission Flow', () => {
-  test('should submit job and display job ID', async ({ page }) => {
-    // Navigate to portal
-    await page.goto('/');
-    
-    // Fill in job creation form
-    await page.fill('[data-testid="file-path-input"]', '/test-file.txt');
-    await page.fill('[data-testid="file-content-input"]', 'Test content');
-    
-    // Submit form
-    await page.click('[data-testid="submit-button"]');
-    
-    // Wait for loading state
-    await expect(page.locator('[data-testid="loading-spinner"]')).toBeVisible();
-    
-    // Wait for job ID to appear
-    await expect(page.locator('[data-testid="job-id"]')).toBeVisible({ timeout: 5000 });
-    
-    // Verify job ID format (GUID)
-    const jobIdText = await page.textContent('[data-testid="job-id"]');
-    expect(jobIdText).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-  });
-});
-```
+**Required Test Scenario**:
+A Playwright test SHALL navigate to the Portal, select "Copy" job type, submit the form, wait for loading to complete, and verify that a job ID is displayed.
 
 #### 4.4.3 Job Status Polling Test
 
-```typescript
-// tests/job-status-polling.spec.ts
-import { test, expect } from '@playwright/test';
+Tests SHALL verify that the Portal correctly:
+- Displays job status page
+- Shows initial "Pending" status
+- Polls for status updates
+- Transitions status display (Pending → Processing → Completed)
+- Shows completion time when job is done
 
-test.describe('Job Status Polling', () => {
-  test('should poll status and display completion', async ({ page }) => {
-    // Navigate to portal and submit job
-    await page.goto('/');
-    await page.fill('[data-testid="file-path-input"]', '/polling-test.txt');
-    await page.fill('[data-testid="file-content-input"]', 'Polling test');
-    await page.click('[data-testid="submit-button"]');
-    
-    // Wait for job ID
-    await expect(page.locator('[data-testid="job-id"]')).toBeVisible();
-    
-    // Status should initially be "Pending"
-    await expect(page.locator('[data-testid="job-status"]')).toHaveText('Pending');
-    
-    // Wait for status to change to "Completed" (max 10 seconds)
-    await expect(page.locator('[data-testid="job-status"]')).toHaveText('Completed', { timeout: 10000 });
-    
-    // Success message should be visible
-    await expect(page.locator('[data-testid="success-message"]')).toBeVisible();
-  });
-});
-```
+**Required Test Scenario**:
+A Playwright test SHALL submit a job, navigate to the job status page, and verify that the status updates from "Pending" to "Completed" within a reasonable timeout (e.g., 10 seconds).
 
 #### 4.4.4 Error Handling UI Test
 
-```typescript
-// tests/error-handling.spec.ts
-import { test, expect } from '@playwright/test';
+Tests SHALL verify that the Portal correctly:
+- Displays error messages when API returns errors
+- Shows appropriate error styling
+- Preserves form data after error
+- Allows user to retry after error
 
-test.describe('Error Handling', () => {
-  test('should display error message on API failure', async ({ page, context }) => {
-    // Intercept API call and return error
-    await context.route('**/api/files/create', route => {
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 500,
-          title: 'Internal Server Error',
-          detail: 'Redis connection failed'
-        })
-      });
-    });
-    
-    // Navigate and submit job
-    await page.goto('/');
-    await page.fill('[data-testid="file-path-input"]', '/error-test.txt');
-    await page.fill('[data-testid="file-content-input"]', 'Error test');
-    await page.click('[data-testid="submit-button"]');
-    
-    // Error message should be displayed
-    await expect(page.locator('[data-testid="error-message"]')).toBeVisible();
-    await expect(page.locator('[data-testid="error-message"]')).toContainText('Redis connection failed');
-  });
-});
-```
+**Required Test Scenario**:
+A Playwright test SHALL configure the API to return an error response, submit a job, and verify that an error message is displayed in the Portal UI.
 
 ## 5. Test Organization
 
 ### 5.1 Directory Structure
+
+Integration and E2E tests SHALL be organized as follows:
 
 ```
 tests/
 ├── integration/
 │   ├── FileOperations.Integration.Tests/
 │   │   ├── Api/
-│   │   │   ├── CreateEndpointIntegrationTests.cs
-│   │   │   ├── MoveEndpointIntegrationTests.cs
-│   │   │   ├── DeleteEndpointIntegrationTests.cs
-│   │   │   └── HealthCheckIntegrationTests.cs
-│   │   ├── Repository/
-│   │   │   ├── RedisJobRepositoryIntegrationTests.cs
-│   │   │   └── SqlJobFallbackReaderIntegrationTests.cs
+│   │   │   ├── RedisJobRepositoryTests.cs
+│   │   │   ├── SqlJobFallbackReaderTests.cs
+│   │   │   └── CreateEndpointTests.cs
 │   │   ├── Fixtures/
 │   │   │   ├── RedisFixture.cs
-│   │   │   ├── SqlServerFixture.cs
-│   │   │   └── ApiIntegrationCollection.cs
+│   │   │   └── SqlServerFixture.cs
+│   │   ├── SqlScripts/
+│   │   │   └── init-jobs-table.sql
 │   │   └── FileOperations.Integration.Tests.csproj
 │   │
-│   ├── Workers.Integration.Tests/
-│   │   ├── Pipeline/
-│   │   │   ├── EventValidatorIntegrationTests.cs
-│   │   │   ├── IdempotencyGuardIntegrationTests.cs
-│   │   │   ├── OperationDispatcherIntegrationTests.cs
-│   │   │   └── StatusUpdaterIntegrationTests.cs
-│   │   ├── Functions/
-│   │   │   └── FileOperationFunctionIntegrationTests.cs
-│   │   ├── Fixtures/
-│   │   │   ├── RedisFixture.cs
-│   │   │   ├── SqlServerFixture.cs
-│   │   │   └── WorkerIntegrationCollection.cs
-│   │   └── Workers.Integration.Tests.csproj
-│   │
-│   └── JobsService.Integration.Tests/
-│       ├── RedisJobRepositoryIntegrationTests.cs
-│       ├── SqlJobFallbackReaderIntegrationTests.cs
+│   └── Workers.Integration.Tests/
+│       ├── Functions/
+│       │   ├── FileOperationFunctionTests.cs
+│       │   └── WorkerErrorHandlingTests.cs
 │       ├── Fixtures/
 │       │   ├── RedisFixture.cs
 │       │   └── SqlServerFixture.cs
-│       └── JobsService.Integration.Tests.csproj
+│       ├── SqlScripts/
+│       │   └── init-jobs-table.sql
+│       └── Workers.Integration.Tests.csproj
 │
-├── e2e/
-│   ├── JobProcessing.E2E.Tests/
-│   │   ├── JobSubmissionFlowTests.cs
-│   │   ├── ErrorRecoveryFlowTests.cs
-│   │   ├── CorrelationIdPropagationTests.cs
-│   │   ├── Fixtures/
-│   │   │   └── AspireTestHostFixture.cs
-│   │   └── JobProcessing.E2E.Tests.csproj
-│   │
-│   └── Portal.E2E.Tests/
-│       ├── tests/
-│       │   ├── job-submission.spec.ts
-│       │   ├── job-status-polling.spec.ts
-│       │   ├── error-handling.spec.ts
-│       │   └── visual-regression.spec.ts
-│       ├── playwright.config.ts
-│       ├── package.json
-│       └── README.md
-│
-├── contract/ (existing)
-│   └── FileOperations/
-│       └── (13 contract tests)
-│
-└── unit/ (existing)
-    ├── FileOperations/
-    ├── JobsService/
-    └── Workers/
+└── e2e/
+    ├── PortalJobSystem.E2E.Tests/
+    │   ├── Flows/
+    │   │   ├── JobProcessingFlowTests.cs
+    │   │   └── ErrorRecoveryFlowTests.cs
+    │   ├── Fixtures/
+    │   │   └── AspireTestHostFixture.cs
+    │   └── PortalJobSystem.E2E.Tests.csproj
+    │
+    └── Portal.E2E.Tests/
+        ├── tests/
+        │   ├── job-submission.spec.ts
+        │   ├── job-status.spec.ts
+        │   └── error-handling.spec.ts
+        ├── playwright.config.ts
+        ├── package.json
+        └── README.md
 ```
 
 ### 5.2 Test Naming Conventions
 
 #### 5.2.1 Test Class Names
-- **Integration Tests**: `{Component}{Integration}Tests.cs`
-  - Example: `RedisJobRepositoryIntegrationTests.cs`
-- **E2E Tests**: `{Feature}E2ETests.cs` or `{feature}.spec.ts`
-  - Example: `JobSubmissionFlowTests.cs`, `job-submission.spec.ts`
+
+Integration test classes SHALL follow the naming pattern:
+- `{ComponentName}IntegrationTests` for integration tests
+- `{FlowName}Tests` for E2E flow tests
 
 #### 5.2.2 Test Method Names
-- **Pattern**: `{MethodUnderTest}_{Scenario}_{ExpectedBehavior}`
-- **Examples**:
-  - `CreateJobAsync_WithRealRedis_PersistsJobSuccessfully`
-  - `PostCreate_WithRealRedisAndMockedEventGrid_Returns202WithJobId`
-  - `Worker_WhenRedisDown_LogsErrorAndDoesNotCrash`
+
+Test methods SHALL use descriptive names that convey:
+- The scenario being tested
+- The expected outcome
+- The test category (integration, E2E)
 
 #### 5.2.3 Test Traits and Categories
 
-```csharp
-// API Integration Test
-[Collection("ApiIntegration")]
-[Trait("Category", "Integration")]
-[Trait("Component", "API")]
-public class CreateEndpointIntegrationTests { }
-
-// Worker Integration Test
-[Collection("WorkerIntegration")]
-[Trait("Category", "Integration")]
-[Trait("Component", "Worker")]
-public class FileOperationFunctionIntegrationTests { }
-
-// E2E Test
-[Collection("E2E")]
-[Trait("Category", "E2E")]
-[Trait("Component", "FullPipeline")]
-public class JobProcessingFlowTests { }
-```
+Tests SHALL be categorized using xUnit traits:
+- `[Trait("Category", "Integration")]` for integration tests
+- `[Trait("Category", "ApiIntegration")]` for API-specific integration tests
+- `[Trait("Category", "WorkerIntegration")]` for Worker-specific integration tests
+- `[Trait("Category", "E2E")]` for end-to-end tests
 
 ## 6. Implementation Plan
 
 ### 6.1 Phase 1: Foundation (Week 1)
 
-**Goal**: Establish test infrastructure and basic integration tests
+**Objective**: Set up test infrastructure and fixtures
 
 #### Tasks
-1. **Create integration test projects** (1 day)
-   - `FileOperations.Integration.Tests`
-   - `Workers.Integration.Tests`
-   - `JobsService.Integration.Tests`
-   
-2. **Set up Testcontainers fixtures** (1 day)
-   - Redis fixture with connection string configuration
-   - SQL Server fixture with initialization script
-   - Test collection definitions for xUnit
-   
-3. **Write Redis integration tests** (2 days)
-   - `RedisJobRepositoryIntegrationTests` (create, get, update, delete)
-   - `SqlJobFallbackReaderIntegrationTests` (fallback retrieval)
-   - Health check integration tests
-   
-4. **Document local test execution** (0.5 days)
-   - README.md in each test project
-   - Prerequisites and setup instructions
+1. Create integration test projects with correct structure
+2. Add NuGet dependencies (Testcontainers, xUnit, FluentAssertions, NSubstitute)
+3. Implement Redis and SQL Server fixtures with Testcontainers
+4. Implement Aspire test host fixture
+5. Copy SQL initialization scripts to test projects
+6. Write first "hello world" integration test to validate setup
+7. Document local development setup process
+
+**Success Criteria**:
+- Developers can run `dotnet test` and see containers start/stop automatically
+- Redis and SQL containers initialize correctly
+- Test fixtures are reusable across test classes
 
 ### 6.2 Phase 2: API Integration Tests (Week 2)
 
-**Goal**: Test API endpoints with real dependencies
+**Objective**: Test API service integration with Redis, SQL, and Event Grid
 
 #### Tasks
-1. **API endpoint integration tests** (3 days)
-   - `CreateEndpointIntegrationTests`
-   - `MoveEndpointIntegrationTests`
-   - `DeleteEndpointIntegrationTests`
-   - `UploadEndpointIntegrationTests`
-   
-2. **Event Grid mocking** (1 day)
-   - Configure NSubstitute for Event Grid publisher
-   - Verify event publishing in integration tests
-   
-3. **Correlation ID propagation tests** (1 day)
-   - Test X-Correlation-ID header through API layer
+1. Write Redis integration tests for RedisJobRepository
+2. Write SQL integration tests for SqlJobFallbackReader
+3. Write API endpoint tests using WebApplicationFactory with real Redis/SQL
+4. Mock Event Grid publisher using NSubstitute
+5. Test health check endpoints
+6. Test error handling and fallback scenarios
+
+**Success Criteria**:
+- All API integration tests pass locally
+- Tests complete in under 60 seconds
+- Code coverage for integration points is measurable
 
 ### 6.3 Phase 3: Worker Integration Tests (Week 2)
 
-**Goal**: Test worker pipeline with real dependencies
+**Objective**: Test Worker function integration with Redis, SQL, and Azurite
 
 #### Tasks
-1. **Worker pipeline integration tests** (2 days)
-   - EventValidator integration tests
-   - IdempotencyGuard integration tests
-   - OperationDispatcher integration tests
-   
-2. **Function integration tests** (2 days)
-   - `FileOperationFunctionIntegrationTests`
-   - Test full worker pipeline with real Redis and SQL
-   
-3. **Error handling integration tests** (1 day)
-   - Redis failure scenarios
-   - SQL failure scenarios
+1. Write Worker pipeline integration tests
+2. Test idempotency guard behavior
+3. Test operation dispatcher routing
+4. Test status updater behavior
+5. Test error handling and retry logic
+6. Test correlation ID propagation
+
+**Success Criteria**:
+- All Worker integration tests pass locally
+- Tests complete in under 90 seconds
+- Worker pipeline validation is comprehensive
 
 ### 6.4 Phase 4: E2E Tests (Week 3)
 
-**Goal**: Test full job processing pipeline
+**Objective**: Test complete job processing flows using Aspire orchestration
 
 #### Tasks
-1. **Aspire test host setup** (1 day)
-   - Create `AspireTestHostFixture`
-   - Configure Aspire for E2E testing
-   
-2. **Job processing flow tests** (2 days)
-   - End-to-end job submission and completion
-   - Polling and status updates
-   - Error recovery flows
-   
-3. **Playwright E2E tests** (2 days)
-   - Portal UI tests (job submission, status polling)
-   - Error handling UI tests
-   - Visual regression tests
+1. Implement Aspire test host fixture for full orchestration
+2. Write full job processing flow tests (submit → process → complete)
+3. Write error recovery flow tests
+4. Write correlation ID propagation tests
+5. Set up Playwright for Portal E2E tests
+6. Write Portal UI tests (job submission, status polling, error handling)
+7. Configure Playwright for CI execution
+
+**Success Criteria**:
+- Complete job flow tests pass reliably
+- Playwright tests pass in both headed and headless modes
+- E2E tests complete in under 3 minutes
 
 ### 6.5 Phase 5: CI Integration (Week 4)
 
-**Goal**: Automate integration tests in GitHub Actions
+**Objective**: Integrate tests into GitHub Actions CI pipeline
+
+**Prerequisites**: Kane (Infrastructure) must have GitHub Actions workflows set up. Hicks (Automation) must provide guidance on workflow structure.
 
 #### Tasks
-1. **GitHub Actions workflow** (1 day)
-   - Create `.github/workflows/integration-tests.yml`
-   - Configure Redis and SQL Server services
-   - Set up test result reporting
-   
-2. **Test optimization** (1 day)
-   - Parallelize test execution where safe
-   - Optimize container startup time
-   - Reduce test flakiness
-   
-3. **Documentation and training** (2 days)
-   - Update project README with integration test instructions
-   - Create developer guide for writing integration tests
-   - Team walkthrough and Q&A session
-   
-4. **Metrics and monitoring** (1 day)
-   - Set up test execution time tracking
-   - Configure test failure alerting
-   - Create dashboard for test health
+1. Create GitHub Actions workflow for integration tests
+2. Configure Redis and SQL Server service containers in CI
+3. Run integration tests in CI with proper environment variables
+4. Run E2E tests in CI with Aspire orchestration
+5. Configure Playwright to run in CI (install dependencies, run headless)
+6. Add test result reporting and artifact uploads
+7. Configure test failure notifications
+8. Add integration test badge to README
+9. Document CI troubleshooting steps
+
+**Success Criteria**:
+- Integration tests run automatically on every PR
+- CI test runs complete in under 7 minutes
+- Test failures block PR merges
+- Developers receive clear feedback on test failures
 
 ### 6.6 Success Metrics
 
+Integration testing rollout is successful when:
+
 | Metric | Target | Measurement |
 |--------|--------|-------------|
-| Integration Test Count | 50+ tests | xUnit test count |
-| E2E Test Count | 10+ tests | Playwright test count |
-| Test Execution Time | < 5 minutes | CI workflow duration |
-| Test Pass Rate | > 95% | CI test results |
-| Code Coverage (Integration) | > 70% | Coverlet report |
-| Flaky Test Rate | < 5% | Test retry count |
+| Integration Test Coverage | 50+ tests across 3 test projects | Test count from `dotnet test --list-tests` |
+| E2E Test Coverage | 10+ E2E tests covering critical flows | Test count from E2E test projects |
+| Playwright Test Coverage | 5+ UI tests covering Portal interactions | Test count from Playwright test suite |
+| Local Test Execution Time | < 5 minutes for full suite | Time measurement from `dotnet test` |
+| CI Test Execution Time | < 7 minutes for full suite | GitHub Actions workflow duration |
+| Test Reliability | < 1% flake rate | Track test failures over 30 days |
+| Developer Adoption | 100% of PRs run integration tests | GitHub Actions enforcement |
 
 ## 7. Maintenance and Evolution
 
 ### 7.1 Test Maintenance Strategy
 
-1. **New Feature Development**: Every new feature must include integration tests
-2. **Bug Fixes**: Regression tests must be added for all production bugs
-3. **Quarterly Review**: Review test suite for redundancy, flakiness, and gaps
-4. **Performance Monitoring**: Track test execution time and optimize slow tests
+Integration tests SHALL be maintained as follows:
+- Update tests when service contracts change
+- Refactor tests when infrastructure changes (e.g., new dependencies)
+- Review and update test data when schema changes
+- Monitor test execution time and optimize if tests exceed targets
+- Review flaky tests and improve test isolation
 
 ### 7.2 When to Add Integration Tests
 
 Add integration tests when:
-- New API endpoints are added
-- New worker operations are implemented
-- Service boundaries change (new dependencies, new integrations)
-- Production bugs are discovered
-- External dependencies are added (new database, new message queue)
+- Adding new API endpoints that interact with Redis, SQL, or Event Grid
+- Adding new Worker functions that process events
+- Changing service integration points
+- Adding new error handling or retry logic
+- Implementing new job types or operations
+- Modifying the job processing pipeline
 
 ### 7.3 When to Refactor Integration Tests
 
 Refactor integration tests when:
-- Test execution time exceeds 5 minutes
-- Test flakiness increases above 5%
-- Duplicate test logic is identified
-- New testing tools or patterns become available
+- Test execution time exceeds targets
+- Tests become flaky or unreliable
+- Test code becomes duplicative (extract fixtures or helpers)
+- Test infrastructure changes (e.g., upgrading Testcontainers)
+- Test data becomes stale or unrealistic
 
 ## 8. Risks and Mitigations
 
 ### 8.1 Risks
 
-| Risk | Impact | Probability | Mitigation |
-|------|--------|-------------|------------|
-| Test flakiness due to timing issues | High | Medium | Use explicit waits, retry logic, and proper test isolation |
-| Slow test execution (> 5 min) | High | Medium | Parallelize tests, use faster container images, optimize setup/teardown |
-| CI infrastructure instability | High | Low | Use GitHub Actions' service containers, implement retry logic |
-| Redis/SQL container startup failures | Medium | Low | Implement health checks, increase startup timeouts, use stable images |
-| Test maintenance burden | Medium | Medium | Document test patterns, use shared fixtures, invest in test tooling |
-| Event Grid emulation limitations | Medium | High | Use real Event Grid for critical E2E tests, document limitations |
-| Developer adoption resistance | Medium | Medium | Provide clear documentation, training, and support |
+| Risk | Likelihood | Impact | Description |
+|------|-----------|--------|-------------|
+| Test Flakiness | Medium | High | Tests fail intermittently due to timing issues, container startup delays, or resource contention |
+| Slow Test Execution | Medium | Medium | Test suite takes too long, slowing down development workflow |
+| CI Infrastructure Instability | Low | High | GitHub Actions runners fail, containers don't start, or network issues occur |
+| Container Startup Failures | Medium | Medium | Testcontainers fails to start Redis or SQL Server on developer machines |
+| Event Grid Emulation Limitations | High | Medium | Mocking Event Grid may not catch real integration issues with Azure Event Grid |
+| Developer Adoption Resistance | Low | Medium | Developers skip running integration tests locally due to Docker setup complexity |
 
 ### 8.2 Mitigation Strategies
 
-1. **Test Isolation**: Use unique key prefixes and database schemas per test
-2. **Retry Logic**: Implement retry logic for flaky tests (max 1 retry)
-3. **Health Checks**: Verify container readiness before running tests
-4. **Timeout Configuration**: Set appropriate timeouts for container startup and test execution
-5. **Documentation**: Provide clear examples and troubleshooting guides
-6. **Training**: Conduct team walkthrough and Q&A sessions
+1. **Test Flakiness**: Use explicit waits, increase timeouts where necessary, ensure proper test isolation, and monitor flake rates
+2. **Slow Test Execution**: Optimize fixtures, run tests in parallel where safe, use test categories to run subsets
+3. **CI Infrastructure**: Add retry logic to GitHub Actions steps, use stable container images, document troubleshooting
+4. **Container Startup**: Document Docker setup clearly, provide troubleshooting guide, ensure images are cached
+5. **Event Grid Emulation**: Add manual E2E test against real Azure Event Grid before major releases, document limitations
+6. **Developer Adoption**: Make running tests trivial (single command), provide clear documentation, enforce in CI
 
 ## 9. Dependencies and Prerequisites
 
 ### 9.1 Team Dependencies
 
-| Team Member | Responsibility | Blocking Others? |
-|-------------|----------------|------------------|
-| Kane (Infrastructure) | CI pipeline setup, Testcontainers configuration | Yes (Phase 5) |
-| Lambert (C# Expert) | Code review, best practices guidance | No |
-| Parker (Quality) | Test strategy review, test case validation | No |
-| Hicks (Automation) | GitHub Actions workflow implementation | Yes (Phase 5) |
+Integration testing implementation depends on:
+- **Kane (Infrastructure)**: GitHub Actions workflows must be set up before Phase 5
+- **Hicks (Automation)**: Guidance on CI workflow structure and best practices
+- **Lambert (Backend Engineer)**: Implementation of integration test code based on this spec
+- **All Developers**: Adoption of integration testing practices in daily workflow
 
 ### 9.2 External Dependencies
 
-- **Docker Desktop**: Required for Testcontainers
-- **.NET 10 SDK**: Required for test execution
-- **Node.js 18+**: Required for Playwright tests
-- **GitHub Actions runners**: Required for CI integration
+Integration testing requires:
+- Docker Desktop installed and running on developer machines
+- GitHub Actions minutes available for CI runs
+- Container images available: redis:7-alpine, mcr.microsoft.com/mssql/server:2025-latest
+- .NET 10 SDK
+- Node.js 18+ for Playwright
 
 ## 10. Acceptance Criteria
 
-Integration testing is **done** when:
+Integration testing specification is "done" when:
 
-1. ✅ **API Integration Tests**: 20+ tests covering all endpoints with real Redis/SQL
-2. ✅ **Worker Integration Tests**: 15+ tests covering full worker pipeline
-3. ✅ **E2E Flow Tests**: 10+ tests covering job submission → completion
-4. ✅ **Playwright E2E Tests**: 5+ tests covering Portal UI flows
-5. ✅ **CI Integration**: GitHub Actions workflow runs integration tests on every PR
-6. ✅ **Local Execution**: Developers can run all integration tests locally with one command
-7. ✅ **Test Execution Time**: Full integration test suite completes in < 5 minutes
-8. ✅ **Documentation**: README with setup instructions, test execution guide, and troubleshooting
-9. ✅ **Team Training**: All team members trained on writing and running integration tests
-10. ✅ **Zero Failures**: All integration tests pass reliably in CI (> 95% pass rate)
+- [ ] All critical integration paths are defined with test scenarios
+- [ ] Test infrastructure requirements are documented (Testcontainers, Aspire, Playwright)
+- [ ] Test organization and directory structure are specified
+- [ ] Implementation plan with phases and tasks is complete
+- [ ] Success metrics are defined and measurable
+- [ ] CI/CD integration strategy is documented
+- [ ] Local development setup is documented
+- [ ] Risks and mitigations are identified
+- [ ] Dependencies and prerequisites are listed
+- [ ] Spec is approved by Richard (Product Owner)
 
 ## 11. Out of Scope
 
-The following items are explicitly **out of scope** for this specification:
+The following items are explicitly out of scope for this integration testing effort:
 
-1. **Performance Testing**: Load testing, stress testing, and performance benchmarking
-2. **Security Testing**: Penetration testing, security audits, and vulnerability scanning
-3. **Manual Testing**: Manual exploratory testing and user acceptance testing
-4. **Production Testing**: Testing against real Azure resources in production
-5. **Migration Scripts**: Migration of existing smoke test script to automated tests
-6. **UI Unit Tests**: React component unit tests (separate effort)
-7. **Contract Test Expansion**: Adding more contract tests (existing 13 tests are sufficient)
+1. **Performance and Load Testing**: Separate effort to be planned later
+2. **Security and Penetration Testing**: Separate security audit effort
+3. **Infrastructure as Code Testing**: Testing of Bicep/ARM templates is separate
+4. **Production Monitoring**: Observability and monitoring strategy is separate
+5. **Chaos Engineering**: Fault injection and resilience testing is separate
+6. **Manual Testing**: This spec covers automated testing only; manual QA is separate
+7. **User Acceptance Testing**: UAT is a separate effort with different criteria
 
 ## 12. Appendix
 
 ### 12.1 Reference Materials
 
-- [xUnit Documentation](https://xunit.net/)
-- [Testcontainers for .NET](https://dotnet.testcontainers.org/)
-- [Aspire Testing Documentation](https://learn.microsoft.com/en-us/dotnet/aspire/testing/testing-introduction)
-- [Playwright .NET Documentation](https://playwright.dev/dotnet/)
-- [WebApplicationFactory Documentation](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests)
+- **Testcontainers for .NET**: https://dotnet.testcontainers.org/
+- **.NET Aspire Testing**: https://learn.microsoft.com/en-us/dotnet/aspire/testing/
+- **Playwright for .NET**: https://playwright.dev/dotnet/
+- **xUnit Documentation**: https://xunit.net/
+- **FastEndpoints Testing**: https://fast-endpoints.com/docs/integration-unit-testing
+- **Azure Functions Testing**: https://learn.microsoft.com/en-us/azure/azure-functions/functions-test-a-function
 
 ### 12.2 Glossary
 
-- **Integration Test**: Test that validates interactions between two or more components with real dependencies
-- **E2E Test**: Test that validates the complete user workflow from UI to backend
-- **Contract Test**: Test that validates API contract compliance (HTTP protocol, response structure)
-- **Testcontainers**: Library that provides throwaway, lightweight Docker containers for testing
-- **Aspire Test Host**: .NET Aspire testing framework for orchestrating distributed applications in tests
-- **Playwright**: Browser automation library for E2E testing
-- **Smoke Test**: Manual pre-demo validation script (`scripts/smoke-test.sh`) that verifies system health — integration tests are complementary, providing automated regression testing
+- **Integration Test**: Test that validates interaction between two or more system components
+- **E2E Test**: End-to-end test that validates complete user workflow across all system layers
+- **Testcontainers**: Library for managing Docker containers in tests
+- **Aspire Test Host**: Testing framework for .NET Aspire distributed applications
+- **WebApplicationFactory**: ASP.NET Core testing utility for hosting API in tests
+- **Playwright**: Browser automation framework for UI testing
+- **Fixture**: Reusable test setup that initializes dependencies
 
 ### 12.3 Troubleshooting
 
 #### Common Issues and Solutions
 
-**Issue**: "Docker daemon is not running"
-- **Solution**: Start Docker Desktop and wait for it to fully initialize
-- **Verification**: Run `docker ps` — should return empty list, not an error
+**Issue: Docker containers fail to start**
+- Solution: Verify Docker Desktop is running (`docker ps`)
+- Check disk space (Docker requires several GB)
+- Restart Docker Desktop
+- Check firewall settings
 
-**Issue**: "Port 6379/1433/7031 already in use"
-- **Solution**: Testcontainers uses random ports by default. If tests fail with port conflicts:
-  - Check for existing containers: `docker ps -a`
-  - Remove orphaned containers: `docker rm -f $(docker ps -aq)`
-  - Ensure no other local Redis/SQL Server instances are running
+**Issue: Port conflicts (7031, 5173, 7071)**
+- Solution: Ensure no other processes are using these ports
+- Use `lsof -i :7031` (macOS/Linux) or `netstat -ano | findstr :7031` (Windows) to find processes
+- Stop conflicting processes or configure tests to use different ports
 
-**Issue**: "SQL Server container fails to start with EULA error"
-- **Solution**: SQL Server requires EULA acceptance. Testcontainers handles this automatically, but if you see errors:
-  - Verify the container image is correct: `mcr.microsoft.com/mssql/server:2025-latest`
-  - Check Docker logs: `docker logs <container-id>`
+**Issue: SQL Server container startup timeout**
+- Solution: Increase timeout in Testcontainers configuration
+- Ensure Docker has enough memory (at least 4GB allocated)
+- Verify SQL Server image is correctly downloaded
+- Check SQL Server EULA acceptance
 
-**Issue**: "Container startup timeout after 60 seconds"
-- **Solution**: First run may take longer due to image pulling
-  - Increase timeout in fixture: `.WithStartupTimeout(TimeSpan.FromMinutes(5))`
-  - Pre-pull images: `docker pull redis:7-alpine && docker pull mcr.microsoft.com/mssql/server:2025-latest`
+**Issue: Test database schema is out of sync**
+- Solution: Copy latest `init-jobs-table.sql` from `aspire/AppHost/SqlScripts/`
+- Rebuild test project to ensure scripts are copied to output
+- Verify script execution during container initialization
 
-**Issue**: "Tests fail intermittently (flaky tests)"
-- **Solution**: Usually caused by timing issues or insufficient test isolation
-  - Use unique key prefixes for Redis: `test:{guid}:*`
-  - Use unique database names for SQL tests
-  - Add explicit waits where needed
-  - Check test cleanup logic in `IAsyncLifetime.DisposeAsync()`
+**Issue: Playwright tests fail with "browser not found"**
+- Solution: Run `npx playwright install` to download browser binaries
+- Ensure Node.js version is 18 or higher
+- Check Playwright installation documentation
 
-**Issue**: "Integration tests pass locally but fail in CI"
-- **Solution**: CI environment differences (no Docker, different ports, etc.)
-  - Verify GitHub Actions workflow has Docker access
-  - Check service container configuration in workflow
-  - Ensure environment variables are set correctly
-  - Review CI logs for connection string mismatches
+**Issue: Integration tests are slow**
+- Solution: Run test subset using category filters
+- Check Docker performance settings
+- Verify containers are reused across tests (fixtures should be shared)
+- Profile test execution to identify bottlenecks
 
-**Issue**: "Out of disk space / too many Docker containers"
-- **Solution**: Failed tests may leave orphaned containers
-  - Clean up all containers: `docker system prune -a --volumes`
-  - Set up automatic cleanup: Add `IAsyncLifetime` cleanup logic
-  - Monitor Docker disk usage: `docker system df`
+**Issue: Event Grid events not delivered in E2E tests**
+- Solution: Verify Aspire test host configuration
+- Check webhook URL override is correctly set
+- Ensure Worker function is accessible on expected port
+- Review correlation IDs and event payloads
 
 ### 12.4 Change Log
 
-| Date | Author | Change |
-|------|--------|--------|
-| 2026-03-12 | Ash | Initial specification created |
-
----
-
-**Next Steps**: Review this specification with Richard Guthrie, address feedback, and proceed to implementation planning.
+| Date | Version | Author | Changes |
+|------|---------|--------|---------|
+| 2026-03-12 | 1.0 | Ash | Initial specification |
