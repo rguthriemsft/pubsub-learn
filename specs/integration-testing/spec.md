@@ -193,11 +193,12 @@ code `REDIS_WRITE_FAILED`, and terminates.
 behavior against a real Redis instance that becomes unavailable mid-
 operation.
 
-### 2.8 Observability Validation (LOW)
+### 2.8 Observability Validation (MEDIUM)
 
 **Constitution §6.4** requires all components to use OpenTelemetry for
-logging, tracing, and metrics. **System spec §7.1** requires correlation
-ID propagation, duration metrics, and structured error logging.
+logging, tracing, and metrics — including 6 MUST-level statements (§6.4.1
+through §6.4.6). **System spec §7.1** requires correlation ID propagation,
+duration metrics, and structured error logging.
 
 **What is missing**: No test asserts that OTel spans are emitted, that
 correlation IDs appear in trace context, or that duration metrics are
@@ -380,9 +381,10 @@ Worker processing to status polling, using real containerized services.
   to the Worker Redis updates and SQL records.
 
 **Infrastructure**: Aspire.Hosting.Testing or equivalent multi-service
-orchestration per Constitution §7.6. Event delivery mechanism TBD —
-options include Aspire webhook URL override or direct HTTP invocation
-of Worker function endpoint.
+orchestration per Constitution §7.6. Event delivery mechanism deferred to
+implementation — options include Aspire webhook URL override or direct
+HTTP invocation of Worker function endpoint. The implementation team
+selects the approach per Constitution §2.3.
 
 ### 4.6 Observability Validation Tests
 
@@ -432,6 +434,9 @@ API and Redis running (via Aspire or manual Docker).
 5. **Security penetration testing** — separate effort, out of scope.
 6. **Infrastructure provisioning** — Bicep validation is covered by
    `az bicep build` in CI (Constitution §10.4), not by this spec.
+7. **Durable Functions orchestration** — system spec §6.3 mentions Durable
+   Functions as a future consideration. Until implemented, no tests are
+   scoped for this feature.
 
 ---
 

@@ -97,7 +97,7 @@ All counts in §1 were verified by `grep -c` against actual test files:
 | "zero integration or E2E tests" | 40 integration + 26 E2E | §1 documents all 66 tests |
 | "308 .NET unit tests" | 143 unit tests | §1.3 corrects to 143 |
 | "13 contract tests" | 85 contract tests | §1.2 corrects to 85 |
-| "no GitHub Actions workflows" | 12 workflow files exist | §1.5 documents existing CI |
+| "no GitHub Actions workflows" | 13 workflow files exist | §1.5 documents existing CI |
 
 ### 2.4 Post-Analysis Fixes Applied
 
@@ -117,9 +117,9 @@ After running cross-artifact analysis, the following issues were fixed:
 
 ### 3.1 Completeness
 
-All 12 gaps in §2 are traceable to specific constitution or system spec
-sections. No gap is speculative — each identifies a concrete missing
-test boundary.
+All 12 gaps in §2 (§2.1–§2.12) are traceable to specific constitution or
+system spec sections. No gap is speculative — each identifies a concrete
+missing test boundary.
 
 ### 3.2 Priority Ordering
 
@@ -168,7 +168,7 @@ mechanism (MSBuild link, copy task, etc.) per §2.3.
 | -------- | ----- | ----- |
 | Constitution compliance | 100% | All referenced sections covered |
 | Current state accuracy | 100% | All test counts verified |
-| Gap identification | 95% | 10 gaps identified, all traceable |
+| Gap identification | 95% | 12 gaps identified (§2.1–§2.12), all traceable |
 | No implementation details | 100% | Zero code in spec |
 | Conciseness | 90% | ~23KB, within target range |
 | Governing references | 100% | Both constitution and system spec cited |
