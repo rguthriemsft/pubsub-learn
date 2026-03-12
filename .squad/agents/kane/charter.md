@@ -42,8 +42,8 @@
 
 ## Model
 
-- **Preferred:** auto
-- **Rationale:** Coordinator selects based on task type
+- **Preferred:** claude-opus-4.6-1m
+- **Rationale:** Project mandate — all agents use claude-opus-4.6-1m for maximum context window and quality. No exceptions.
 
 ## Collaboration
 

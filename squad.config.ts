@@ -8,18 +8,18 @@ const config: SquadConfig = {
   version: '1.0.0',
   
   models: {
-    defaultModel: 'claude-sonnet-4.5',
-    defaultTier: 'standard',
+    defaultModel: 'claude-opus-4.6-1m',
+    defaultTier: 'premium',
     fallbackChains: {
-      premium: ['claude-opus-4.6', 'claude-opus-4.6-fast', 'claude-opus-4.5', 'claude-sonnet-4.5'],
-      standard: ['claude-sonnet-4.5', 'gpt-5.2-codex', 'claude-sonnet-4', 'gpt-5.2'],
-      fast: ['claude-haiku-4.5', 'gpt-5.1-codex-mini', 'gpt-4.1', 'gpt-5-mini']
+      premium: ['claude-opus-4.6-1m', 'claude-opus-4.6', 'claude-opus-4.5', 'claude-sonnet-4.5'],
+      standard: ['claude-opus-4.6-1m', 'claude-opus-4.6', 'claude-opus-4.5', 'claude-sonnet-4.5'],
+      fast: ['claude-opus-4.6-1m', 'claude-opus-4.6', 'claude-opus-4.5', 'claude-sonnet-4.5']
     },
     preferSameProvider: true,
-    respectTierCeiling: true,
+    respectTierCeiling: false,
     nuclearFallback: {
       enabled: false,
-      model: 'claude-haiku-4.5',
+      model: 'claude-sonnet-4.5',
       maxRetriesBeforeNuclear: 3
     }
   },

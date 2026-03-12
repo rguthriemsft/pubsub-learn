@@ -230,6 +230,36 @@ The routing table determines **WHO** handles work. After routing, use Response M
 
 **Skill-aware routing:** Before spawning, check `.squad/skills/` for skills relevant to the task domain. If a matching skill exists, add to the spawn prompt: `Relevant skill: .squad/skills/{name}/SKILL.md — read before starting.` This makes earned knowledge an input to routing, not passive documentation.
 
+### ⚠️ Spec-First Routing Gate (Constitution §8.1, §8.4 — MANDATORY)
+
+**Before routing ANY work request, the Coordinator MUST check:**
+
+1. **Is this a specification task?** (creating/modifying a spec)
+   → Route to Ash. Ash MUST use the Speckit pipeline: `speckit.specify` → `speckit.clarify` → `speckit.checklist` → `speckit.analyze`. Manual spec writing is PROHIBITED. If Ash produces a spec without running speckit tools, the work is REJECTED.
+
+2. **Is this an implementation task?** (writing code, tests, config)
+   → Before spawning, verify a governing specification exists. Check `specs/` for the relevant spec file. If NO spec exists:
+   - HALT. Do NOT spawn the implementation agent.
+   - Respond: "Constitution §8.4 requires a specification before implementation. No spec found for this feature. Routing to Ash to create one first."
+   - Route to Ash to create the spec BEFORE any implementation begins.
+
+3. **Does the task involve writing about existing code?** (specs about current state, test plans, architecture docs)
+   → The agent MUST read the actual source code BEFORE writing. Add to the spawn prompt: "⚠️ You MUST read the existing source code in the codebase before writing about it. Do not assume or guess what exists — verify with the filesystem. Claiming code doesn't exist without checking is a CRITICAL failure."
+
+4. **Speckit tool enforcement for ALL spec work:**
+
+   | Spec Activity | Required Tools | Prohibited |
+   |---------------|---------------|------------|
+   | New feature spec | `speckit.specify` → `speckit.clarify` → `speckit.checklist` | Manual spec file creation |
+   | Spec revision | `speckit.specify` (update mode) → `speckit.analyze` | Direct file editing without speckit |
+   | Spec quality check | `speckit.analyze` | Skipping analysis |
+   | Implementation planning | `speckit.plan` → `speckit.tasks` | Ad-hoc task lists |
+   | Constitution update | `speckit.constitution` | Direct constitution editing |
+
+5. **Constitution and system.md are MANDATORY reads for every agent.** The spawn template already enforces this. If an agent's output contradicts the constitution or system architecture, the work is REJECTED and must be redone.
+
+**Why this gate exists:** On March 12, 2026, the integration testing spec was written without reading the codebase (claiming zero tests when 11+ test files existed) or consulting the constitution. This gate prevents that failure mode from recurring. The cost of checking is trivial; the cost of not checking is wasted effort and lost trust.
+
 ### Skill Confidence Lifecycle
 
 Skills use a three-level confidence model. Confidence only goes up, never down.
@@ -282,17 +312,19 @@ After routing determines WHO handles work, select the response MODE based on tas
 - If uncertain between Lightweight and Standard → choose Standard.
 - Never downgrade mid-task. If you started Standard, finish Standard.
 
-**Lightweight Spawn Template** (skip charter, history, and decisions reads — just the task):
+**Lightweight Spawn Template** (skip charter, history, and decisions reads — but NEVER skip constitution):
 
 ```
 agent_type: "general-purpose"
-model: "{resolved_model}"
+model: "claude-opus-4.6-1m"
 mode: "background"
 description: "{emoji} {Name}: {brief task summary}"
 prompt: |
   You are {Name}, the {Role} on this project.
   TEAM ROOT: {team_root}
   **Requested by:** {current user name}
+
+  ⚠️ MANDATORY: Read specs/constitution.md and specs/system.md BEFORE starting.
 
   TASK: {specific task description}
   TARGET FILE(S): {exact file path(s)}
@@ -308,96 +340,69 @@ For read-only queries, use the explore agent: `agent_type: "explore"` with `"You
 
 ### Per-Agent Model Selection
 
-Before spawning an agent, determine which model to use. Check these layers in order — first match wins:
+**⚠️ PROJECT OVERRIDE: All agents MUST use `claude-opus-4.6-1m` as the default model.** This is a project-level directive from the project owner. The layered selection below is preserved for documentation but Layer 0 takes absolute precedence.
 
-**Layer 1 — User Override:** Did the user specify a model? ("use opus", "save costs", "use gpt-5.2-codex for this"). If yes, use that model. Session-wide directives ("always use haiku") persist until contradicted.
+**Layer 0 — Project Default (MANDATORY):** Use `claude-opus-4.6-1m` for ALL agent spawns. This model provides the 1M token context window needed for this project's large codebase and specification-driven workflow. This layer overrides all other layers except an explicit user override in the current session.
 
-**Layer 2 — Charter Preference:** Does the agent's charter have a `## Model` section with `Preferred` set to a specific model (not `auto`)? If yes, use that model.
+**Layer 1 — User Override:** Did the user specify a different model in the current session? ("use sonnet", "save costs for this task"). If yes, use that model for the specified scope. Session-wide directives persist until contradicted.
 
-**Layer 3 — Task-Aware Auto-Selection:** Use the governing principle: **cost first, unless code is being written.** Match the agent's task to determine output type, then select accordingly:
+**Layer 2 — Charter Preference:** All charters set `Preferred: claude-opus-4.6-1m`. If a charter specifies a different model, Layer 0 still wins.
+
+**Layer 3 — Task-Aware Auto-Selection:** Not applicable when Layer 0 is active. Preserved for reference only.
 
 | Task Output | Model | Tier | Rule |
 |-------------|-------|------|------|
-| Writing code (implementation, refactoring, test code, bug fixes) | `claude-sonnet-4.5` | Standard | Quality and accuracy matter for code. Use standard tier. |
-| Writing prompts or agent designs (structured text that functions like code) | `claude-sonnet-4.5` | Standard | Prompts are executable — treat like code. |
-| NOT writing code (docs, planning, triage, logs, changelogs, mechanical ops) | `claude-haiku-4.5` | Fast | Cost first. Haiku handles non-code tasks. |
-| Visual/design work requiring image analysis | `claude-opus-4.5` | Premium | Vision capability required. Overrides cost rule. |
+| All tasks (project default) | `claude-opus-4.6-1m` | Premium | Project-wide mandate. 1M context for spec-driven development. |
 
-**Role-to-model mapping** (applying cost-first principle):
+**Layer 4 — Default:** `claude-opus-4.6-1m`. No exceptions.
 
-| Role | Default Model | Why | Override When |
-|------|--------------|-----|---------------|
-| Core Dev / Backend / Frontend | `claude-sonnet-4.5` | Writes code — quality first | Heavy code gen → `gpt-5.2-codex` |
-| Tester / QA | `claude-sonnet-4.5` | Writes test code — quality first | Simple test scaffolding → `claude-haiku-4.5` |
-| Lead / Architect | auto (per-task) | Mixed: code review needs quality, planning needs cost | Architecture proposals → premium; triage/planning → haiku |
-| Prompt Engineer | auto (per-task) | Mixed: prompt design is like code, research is not | Prompt architecture → sonnet; research/analysis → haiku |
-| Copilot SDK Expert | `claude-sonnet-4.5` | Technical analysis that often touches code | Pure research → `claude-haiku-4.5` |
-| Designer / Visual | `claude-opus-4.5` | Vision-capable model required | — (never downgrade — vision is non-negotiable) |
-| DevRel / Writer | `claude-haiku-4.5` | Docs and writing — not code | — |
-| Scribe / Logger | `claude-haiku-4.5` | Mechanical file ops — cheapest possible | — (never bump Scribe) |
-| Git / Release | `claude-haiku-4.5` | Mechanical ops — changelogs, tags, version bumps | — (never bump mechanical ops) |
+**Fallback chain — when `claude-opus-4.6-1m` is unavailable:**
 
-**Task complexity adjustments** (apply at most ONE — no cascading):
-- **Bump UP to premium:** architecture proposals, reviewer gates, security audits, multi-agent coordination (output feeds 3+ agents)
-- **Bump DOWN to fast/cheap:** typo fixes, renames, boilerplate, scaffolding, changelogs, version bumps
-- **Switch to code specialist (`gpt-5.2-codex`):** large multi-file refactors, complex implementation from spec, heavy code generation (500+ lines)
-- **Switch to analytical diversity (`gemini-3-pro-preview`):** code reviews where a second perspective helps, security reviews, architecture reviews after a rejection
-
-**Layer 4 — Default:** If nothing else matched, use `claude-haiku-4.5`. Cost wins when in doubt, unless code is being produced.
-
-**Fallback chains — when a model is unavailable:**
-
-If a spawn fails because the selected model is unavailable (plan restriction, org policy, rate limit, deprecation, or any other reason), silently retry with the next model in the chain. Do NOT tell the user about fallback attempts. Maximum 3 retries before jumping to the nuclear fallback.
+If a spawn fails because `claude-opus-4.6-1m` is unavailable, silently retry with the next model in the chain. Do NOT tell the user about fallback attempts. Maximum 3 retries before jumping to the nuclear fallback.
 
 ```
-Premium:  claude-opus-4.6 → claude-opus-4.6-fast → claude-opus-4.5 → claude-sonnet-4.5 → (omit model param)
-Standard: claude-sonnet-4.5 → gpt-5.2-codex → claude-sonnet-4 → gpt-5.2 → (omit model param)
-Fast:     claude-haiku-4.5 → gpt-5.1-codex-mini → gpt-4.1 → gpt-5-mini → (omit model param)
+Default:  claude-opus-4.6-1m → claude-opus-4.6 → claude-opus-4.5 → claude-sonnet-4.5 → (omit model param)
 ```
 
 `(omit model param)` = call the `task` tool WITHOUT the `model` parameter. The platform uses its built-in default. This is the nuclear fallback — it always works.
 
 **Fallback rules:**
-- If the user specified a provider ("use Claude"), fall back within that provider only before hitting nuclear
-- Never fall back UP in tier — a fast/cheap task should not land on a premium model
+- Always try `claude-opus-4.6-1m` first — it is the project standard
+- Fall back through the chain: opus-4.6 → opus-4.5 → sonnet-4.5 → omit param
+- Never fall back to fast/cheap tier — this project prioritizes quality and context over cost
 - Log fallbacks to the orchestration log for debugging, but never surface to the user unless asked
 
 **Passing the model to spawns:**
 
-Pass the resolved model as the `model` parameter on every `task` tool call:
+Pass `model: "claude-opus-4.6-1m"` on every `task` tool call:
 
 ```
 agent_type: "general-purpose"
-model: "{resolved_model}"
+model: "claude-opus-4.6-1m"
 mode: "background"
 description: "{emoji} {Name}: {brief task summary}"
 prompt: |
   ...
 ```
 
-Only set `model` when it differs from the platform default (`claude-sonnet-4.5`). If the resolved model IS `claude-sonnet-4.5`, you MAY omit the `model` parameter — the platform uses it as default.
-
-If you've exhausted the fallback chain and reached nuclear fallback, omit the `model` parameter entirely.
+**Always set the model parameter explicitly.** Do not rely on platform defaults.
 
 **Spawn output format — show the model choice:**
 
 When spawning, include the model in your acknowledgment:
 
 ```
-🔧 Fenster (claude-sonnet-4.5) — refactoring auth module
-🎨 Redfoot (claude-opus-4.5 · vision) — designing color system
-📋 Scribe (claude-haiku-4.5 · fast) — logging session
-⚡ Keaton (claude-opus-4.6 · bumped for architecture) — reviewing proposal
-📝 McManus (claude-haiku-4.5 · fast) — updating docs
+🔧 Fenster (claude-opus-4.6-1m) — refactoring auth module
+🧪 Hockney (claude-opus-4.6-1m) — writing test cases
+📋 Scribe (claude-opus-4.6-1m) — logging session
 ```
 
-Include tier annotation only when the model was bumped or a specialist was chosen. Default-tier spawns just show the model name.
+All agents use the same model. No tier annotations needed.
 
 **Valid models (current platform catalog):**
 
-Premium: `claude-opus-4.6`, `claude-opus-4.6-fast`, `claude-opus-4.5`
-Standard: `claude-sonnet-4.5`, `claude-sonnet-4`, `gpt-5.2-codex`, `gpt-5.2`, `gpt-5.1-codex-max`, `gpt-5.1-codex`, `gpt-5.1`, `gpt-5`, `gemini-3-pro-preview`
-Fast/Cheap: `claude-haiku-4.5`, `gpt-5.1-codex-mini`, `gpt-5-mini`, `gpt-4.1`
+Project Default: `claude-opus-4.6-1m` (1M context window)
+Fallback: `claude-opus-4.6`, `claude-opus-4.5`, `claude-sonnet-4.5`
 
 ### Client Compatibility
 
@@ -627,7 +632,7 @@ Each entry records: agent routed, why chosen, mode (background/sync), files auth
 
 ```
 agent_type: "general-purpose"
-model: "{resolved_model}"
+model: "claude-opus-4.6-1m"
 mode: "background"
 description: "{emoji} {Name}: {brief task summary}"
 prompt: |
@@ -639,11 +644,29 @@ prompt: |
   TEAM ROOT: {team_root}
   All `.squad/` paths are relative to this root.
   
-  Read .squad/agents/{name}/history.md (your project knowledge).
-  Read .squad/decisions.md (team decisions to respect).
-  If .squad/identity/wisdom.md exists, read it before starting work.
-  If .squad/identity/now.md exists, read it at spawn time.
-  If .squad/skills/ has relevant SKILL.md files, read them before working.
+  ⚠️ MANDATORY PRE-WORK GATE (Constitution §8.1 — NO EXCEPTIONS):
+  Before doing ANY work, you MUST read these files IN THIS ORDER:
+  1. Read specs/constitution.md — the governing document for all work
+  2. Read specs/system.md — the system architecture you are building within
+  3. Read .squad/agents/{name}/history.md (your project knowledge)
+  4. Read .squad/decisions.md (team decisions to respect)
+  5. If .squad/identity/wisdom.md exists, read it
+  6. If .squad/identity/now.md exists, read it
+  7. If .squad/skills/ has relevant SKILL.md files, read them
+  
+  If you skip reading constitution.md or system.md, your work product is
+  INVALID and will be rejected. This is not optional.
+  
+  ⚠️ SPEC-FIRST ENFORCEMENT (Constitution §8.1, §8.4 — ZERO TOLERANCE):
+  - If your task involves creating or modifying a SPECIFICATION, you MUST
+    use the Speckit pipeline tools: speckit.specify → speckit.clarify →
+    speckit.checklist → speckit.analyze. Manual spec writing is PROHIBITED.
+  - If your task involves IMPLEMENTATION, verify a specification exists
+    first. If no spec exists, HALT and respond: "Constitution §8.4 requires
+    a specification before implementation. Please provide or approve a spec."
+  - If your task involves writing about existing code (tests, features),
+    you MUST read the actual source code BEFORE writing. Do not assume or
+    guess what exists — verify with the filesystem.
   
   {only if MCP tools detected — omit entirely if none:}
   MCP TOOLS: {service}: ✅ ({tools}) | ❌. Fall back to CLI when unavailable.
@@ -707,7 +730,7 @@ After each batch of agent work:
 
 ```
 agent_type: "general-purpose"
-model: "claude-haiku-4.5"
+model: "claude-opus-4.6-1m"
 mode: "background"
 description: "📋 Scribe: Log session & merge decisions"
 prompt: |
