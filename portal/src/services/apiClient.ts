@@ -34,11 +34,15 @@ async function sleep(ms: number): Promise<void> {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const correlationId = crypto.randomUUID();
-  const headers = {
-    'Content-Type': 'application/json',
+  const headers: Record<string, string> = {
     'X-Correlation-ID': correlationId,
-    ...options.headers,
+    ...options.headers as Record<string, string>,
   };
+
+  // Only set Content-Type for requests that carry a body
+  if (options.body) {
+    headers['Content-Type'] = headers['Content-Type'] ?? 'application/json';
+  }
 
   let lastError: Error | undefined;
 

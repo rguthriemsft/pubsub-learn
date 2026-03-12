@@ -1,5 +1,6 @@
 using Azure.Messaging.EventGrid;
 using Microsoft.Azure.Functions.Worker.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Trace;
@@ -12,6 +13,9 @@ using PortalJobSystem.Workers.Resilience;
 using PortalJobSystem.Workers.Services;
 
 var builder = FunctionsApplication.CreateBuilder(args);
+
+// Azure Functions doesn't auto-load user-secrets; load explicitly for local development
+builder.Configuration.AddUserSecrets<Program>(optional: true);
 
 // Aspire ServiceDefaults — OpenTelemetry (traces, metrics, logs), health checks, service discovery
 builder.AddServiceDefaults();

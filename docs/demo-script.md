@@ -484,16 +484,28 @@ az eventgrid topic show --name portaljobs-dev -g pubsub --query "endpoint" -o ts
 az eventgrid topic key list --name portaljobs-dev -g pubsub --query "key1" -o tsv
 ```
 
-### Step 2: Configure API with User Secrets
+### Step 2: Configure User Secrets (API + Workers)
+
+Both the API and Workers need Event Grid credentials. The API publishes job-created events;
+the Workers publish job-started/completed/failed events back to the same topic.
 
 ```bash
+# API secrets
 cd backend/api
 dotnet user-secrets set "EventGrid:TopicEndpoint" "https://portaljobs-dev.westus3-1.eventgrid.azure.net/api/events"
 dotnet user-secrets set "EventGrid:TopicKey" "<your-key-from-step-1>"
+
+# Workers secrets (same values)
+cd ../workers
+dotnet user-secrets init   # only needed once — adds UserSecretsId to csproj
+dotnet user-secrets set "EventGrid:TopicEndpoint" "https://portaljobs-dev.westus3-1.eventgrid.azure.net/api/events"
+dotnet user-secrets set "EventGrid:TopicKey" "<your-key-from-step-1>"
+cd ../..
 ```
 
 When `EventGrid:TopicEndpoint` is set, the API uses the real `EventGridPublisher`.
 When empty/missing, it falls back to `LocalEventGridPublisher`.
+Workers fall back to `https://localhost` (which will fail with connection refused).
 
 ### Step 3: Install Dev Tunnel CLI
 
@@ -520,7 +532,18 @@ devtunnel host
 
 Note the tunnel URL (e.g., `https://<tunnel-id>-7071.usw3.devtunnels.ms`).
 
-### Step 5: Create Event Grid Subscription
+### Step 5: Start Aspire (with Debugging)
+
+Open `aspire/AppHost` in VS Code and press **F5** (Start Debugging). This launches all services — API, Workers, Portal, Redis, Azurite — with the debugger attached. You can set breakpoints in Workers code (e.g., `FileOperationFunction.cs`) and they'll hit when events arrive.
+
+> **Alternative (no debugger):** If you don't need breakpoints, run from the terminal:
+> ```bash
+> dotnet run --project aspire/AppHost
+> ```
+
+Workers start on port 7071. **Keep Aspire running** — Workers must be live for Event Grid validation to succeed.
+
+### Step 6: Create Event Grid Subscription
 
 ```bash
 TUNNEL_URL="https://<tunnel-id>-7071.usw3.devtunnels.ms"
@@ -532,18 +555,12 @@ az eventgrid event-subscription create \
   --endpoint-type webhook
 ```
 
-### Step 6: Start Functions Locally
-
-```bash
-cd backend/workers
-func start
-```
+**Important:** Azure validates the subscription by sending a handshake request to your Workers endpoint. The endpoint must be live and reachable. This validation takes ~60 seconds. If creation fails with a timeout or connection error, ensure Aspire is running and the tunnel is active.
 
 ### Step 7: Test the Full Flow
 
-1. Start Aspire: `dotnet run --project aspire/AppHost`
-2. Open the portal and submit a file operation
-3. Watch the Functions terminal — you should see the event arrive and trigger processing
+1. Open the portal and submit a file operation
+2. Watch the Workers terminal (from Step 5) — you should see the event arrive and trigger processing
 
 ### Teardown
 
