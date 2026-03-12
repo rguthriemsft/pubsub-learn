@@ -10,6 +10,7 @@ SUBSCRIPTION_NAME="local-functions-sub"
 TOPIC_NAME="portaljobs-dev"
 RESOURCE_GROUP="pubsub"
 FUNCTION_NAME="FileOperationFunction"
+TUNNEL_URL_FILE="/tmp/devtunnel-url.txt"
 
 echo "============================================================================"
 echo "Creating Event Grid Subscription"
@@ -21,38 +22,67 @@ if ! command -v az &> /dev/null; then
     exit 1
 fi
 
+# Check if devtunnel CLI is installed
+if ! command -v devtunnel &> /dev/null; then
+    echo "Error: devtunnel CLI not found. Install with:"
+    echo "  curl -sL https://aka.ms/DevTunnelCliInstall | bash"
+    exit 1
+fi
+
 # Check if logged in to Azure
 if ! az account show &> /dev/null; then
     echo "Error: Not logged in to Azure. Run: az login"
     exit 1
 fi
 
-# Get tunnel URL from running tunnel
-echo "Looking for active dev tunnel..."
-TUNNEL_LIST=$(devtunnel list --output json 2>/dev/null || echo "[]")
-TUNNEL_ID=$(echo "$TUNNEL_LIST" | grep -o '"tunnelId":"[^"]*"' | head -1 | cut -d'"' -f4 || echo "")
-
-if [[ -z "$TUNNEL_ID" ]]; then
-    echo "Error: No active dev tunnel found. Run devtunnel-start task first."
+# Get tunnel URL from command line argument or file
+if [[ $# -ge 1 ]]; then
+    TUNNEL_URL="$1"
+    echo "Using tunnel URL from command line: $TUNNEL_URL"
+elif [[ -f "$TUNNEL_URL_FILE" ]]; then
+    TUNNEL_URL=$(cat "$TUNNEL_URL_FILE")
+    echo "Using tunnel URL from file: $TUNNEL_URL"
+else
+    echo "Error: No tunnel URL found."
+    echo "Either:"
+    echo "  1. Pass the tunnel URL as an argument: $0 <tunnel-url>"
+    echo "  2. Run devtunnel-start.sh first and copy the URL from its output"
     exit 1
 fi
 
-# Get tunnel details to construct URL
-TUNNEL_DETAILS=$(devtunnel show "$TUNNEL_ID" --output json 2>/dev/null)
-TUNNEL_URI=$(echo "$TUNNEL_DETAILS" | grep -o '"uri":"[^"]*"' | head -1 | cut -d'"' -f4)
-
-if [[ -z "$TUNNEL_URI" ]]; then
-    echo "Error: Could not retrieve tunnel URL"
+# Validate the tunnel URL format
+if [[ ! "$TUNNEL_URL" =~ ^https:// ]]; then
+    echo "Error: Invalid tunnel URL format. Expected URL starting with https://"
     exit 1
 fi
 
-# Construct the full webhook URL with port 7071
-TUNNEL_BASE=$(echo "$TUNNEL_URI" | sed 's|https://||')
-TUNNEL_URL="https://${TUNNEL_ID}-7071.${TUNNEL_BASE#*-*.}"
 WEBHOOK_ENDPOINT="${TUNNEL_URL}/runtime/webhooks/EventGrid?functionName=${FUNCTION_NAME}"
 
 echo "Tunnel URL: $TUNNEL_URL"
 echo "Webhook Endpoint: $WEBHOOK_ENDPOINT"
+echo ""
+
+# Pre-check: Verify Workers are responding on the tunnel URL
+echo "Verifying Workers are reachable through the tunnel..."
+if curl -s -f -m 10 "$TUNNEL_URL" > /dev/null 2>&1; then
+    echo "✓ Workers are responding through the tunnel"
+else
+    echo ""
+    echo "WARNING: Could not reach Workers through the tunnel URL"
+    echo "This may cause the Event Grid subscription validation to fail."
+    echo ""
+    echo "Troubleshooting steps:"
+    echo "  1. Ensure devtunnel-start.sh is running in another terminal"
+    echo "  2. Ensure Aspire is running (Workers on port 7071)"
+    echo "  3. Test locally: curl http://localhost:7071"
+    echo "  4. Test tunnel: curl $TUNNEL_URL"
+    echo ""
+    read -p "Continue anyway? (y/N) " -n 1 -r
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        exit 1
+    fi
+fi
 echo ""
 
 # Get Event Grid topic resource ID
