@@ -91,6 +91,14 @@ public sealed class MockJobsService : IJobsService
     }
 
     /// <inheritdoc />
+    public Task<int> ClearAllJobsAsync(CancellationToken cancellationToken = default)
+    {
+        var count = _jobs.Count;
+        _jobs.Clear();
+        return Task.FromResult(count);
+    }
+
+    /// <inheritdoc />
     public Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
         CancellationToken cancellationToken = default)
     {

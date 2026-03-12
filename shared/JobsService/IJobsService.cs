@@ -87,4 +87,11 @@ public interface IJobsService
     /// <returns>Dictionary mapping each <see cref="Models.JobState"/> to its count.</returns>
     Task<Dictionary<JobState, int>> GetJobCountsByStateAsync(
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes all job records. Best-effort; does not throw on infrastructure failure.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of jobs deleted, or 0 if the store was empty or unavailable.</returns>
+    Task<int> ClearAllJobsAsync(CancellationToken cancellationToken = default);
 }

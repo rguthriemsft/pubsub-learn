@@ -8,6 +8,29 @@ import type {
   ProblemDetails,
 } from '../types/api';
 
+// ── Job History types ────────────────────────────────────────────────
+
+export interface JobSummary {
+  jobId: string;
+  jobType: string;
+  state: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  failedAt?: string;
+}
+
+export interface ListJobsResponse {
+  items: JobSummary[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ClearAllJobsResponse {
+  deletedCount: number;
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 500;
@@ -128,5 +151,17 @@ export const apiClient = {
   getJobStatus: (jobId: string) =>
     request<JobStatusResponse>(`/api/jobs/${jobId}/status`),
 };
+
+// ── Job History API functions ─────────────────────────────────────────
+
+export async function listJobs(page = 1, pageSize = 100, state?: string): Promise<ListJobsResponse> {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (state) params.append('state', state);
+  return request<ListJobsResponse>(`/api/jobs?${params}`);
+}
+
+export async function clearAllJobs(): Promise<ClearAllJobsResponse> {
+  return request<ClearAllJobsResponse>('/api/jobs', { method: 'DELETE' });
+}
 
 export { ApiError };
