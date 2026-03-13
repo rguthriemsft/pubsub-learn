@@ -13,6 +13,7 @@ on:
 permissions:
   id-token: write
   contents: read
+  checks: write
 
 env:
   DOTNET_NOLOGO: true
@@ -101,7 +102,28 @@ jobs:
         run: dotnet build --no-restore
 
       - name: Test (unit only)
-        run: dotnet test --no-build --filter "FullyQualifiedName!~Integration"
+        run: >-
+          dotnet test --no-build
+          --filter "FullyQualifiedName!~Integration"
+          --logger "trx;LogFileName=unit-results.trx"
+          --results-directory ./test-results/unit
+
+      - name: Upload unit test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: ./test-results/unit/
+          retention-days: 14
+
+      - name: Report unit test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Unit Test Results
+          path: ./test-results/unit/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: true
 
   # ──────────────────────────────────────────────
   # Job 2: Build and test the React portal
@@ -166,15 +188,187 @@ jobs:
         run: cd tests/e2e && npx playwright install chromium --with-deps
 
       - name: Run E2E tests
-        run: cd tests/e2e && npx playwright test
+        run: cd tests/e2e && npx playwright test --project=chromium
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: playwright-report
           path: tests/e2e/playwright-report/
           retention-days: 14
+
+      - name: Upload Playwright test results (videos & traces)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-test-results
+          path: tests/e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ──────────────────────────────────────────────
+  # Job 3a: Integration tests (Testcontainers)
+  # Workers, SqlFallback, Api, Observability —
+  # Docker-based tests via Testcontainers.
+  # Failed tests block merge to main (§6.2, §6.4).
+  # ──────────────────────────────────────────────
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: [build-and-test]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Run integration tests
+        run: >-
+          dotnet test
+          --filter "FullyQualifiedName~Integration"
+          --logger "trx;LogFileName=integration-results.trx"
+          --results-directory ./test-results/integration
+          -- RunConfiguration.CollectSourceInformation=true
+
+      - name: Upload integration test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: ./test-results/integration/
+          retention-days: 14
+
+      - name: Report integration test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Integration Test Results
+          path: ./test-results/integration/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: true
+
+  # ──────────────────────────────────────────────
+  # Job 3b: Full-pipeline E2E tests (Aspire)
+  # Required on main pushes, optional on draft PRs.
+  # 10-minute timeout for container startup + tests.
+  # ──────────────────────────────────────────────
+  pipeline-e2e:
+    name: Pipeline E2E Tests
+    runs-on: ubuntu-latest
+    needs: [build-and-test]
+    timeout-minutes: 10
+    continue-on-error: ${{ github.event.pull_request.draft == true }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Run pipeline E2E tests
+        run: >-
+          dotnet test tests/integration/Pipeline/
+          --logger "trx;LogFileName=pipeline-e2e-results.trx"
+          --results-directory ./test-results/pipeline-e2e
+          -- RunConfiguration.CollectSourceInformation=true
+
+      - name: Upload pipeline E2E results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pipeline-e2e-results
+          path: ./test-results/pipeline-e2e/
+          retention-days: 14
+
+      - name: Report pipeline E2E results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Pipeline E2E Results
+          path: ./test-results/pipeline-e2e/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: true
+
+  # ──────────────────────────────────────────────
+  # Job 3c: Playwright tests with real Aspire backend
+  # Optional — does not block PR merge.
+  # ──────────────────────────────────────────────
+  e2e-real-backend:
+    name: E2E Real Backend (Playwright)
+    runs-on: ubuntu-latest
+    needs: [build-and-test, portal-build]
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            portal/package-lock.json
+            tests/e2e/package-lock.json
+
+      - name: Restore .NET dependencies
+        run: dotnet restore
+
+      - name: Build .NET solution
+        run: dotnet build --no-restore
+
+      - name: Install portal dependencies
+        run: cd portal && npm ci
+
+      - name: Install E2E dependencies
+        run: cd tests/e2e && npm ci
+
+      - name: Install Playwright browsers
+        run: cd tests/e2e && npx playwright install chromium --with-deps
+
+      - name: Start Aspire AppHost
+        run: |
+          dotnet run --project aspire/AppHost/PortalJobSystem.AppHost.csproj &
+          echo "Waiting for AppHost to start..."
+          sleep 30
+
+      - name: Run Playwright tests (real backend)
+        run: cd tests/e2e && npx playwright test --project=real-backend
+        continue-on-error: true
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-real-backend-report
+          path: tests/e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload Playwright test results (videos & traces)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-real-backend-test-results
+          path: tests/e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
 
   # ──────────────────────────────────────────────
   # Job 4: Validate Bicep templates (offline compile only)
@@ -197,7 +391,7 @@ jobs:
   deploy-dev:
     name: Deploy to Dev
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build-and-test, portal-build, e2e-tests, bicep-validate]
+    needs: [build-and-test, portal-build, e2e-tests, bicep-validate, integration-tests, pipeline-e2e]
     runs-on: ubuntu-latest
     environment: dev
 

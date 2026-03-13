@@ -16,6 +16,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PortalJobSystem.JobsService.UnitTests" />
     <InternalsVisibleTo Include="PortalJobSystem.JobsService.IntegrationTests" />
+    <InternalsVisibleTo Include="PortalJobSystem.Workers.IntegrationTests" />
+    <InternalsVisibleTo Include="PortalJobSystem.SqlFallback.IntegrationTests" />
+    <InternalsVisibleTo Include="PortalJobSystem.Observability.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

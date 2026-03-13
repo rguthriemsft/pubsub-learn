@@ -40,6 +40,9 @@ public class HandlerWorkflowTests : IClassFixture<WebApplicationFactory<Program>
 
         var client = _factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("ConnectionStrings:Redis", "localhost:6379");
+            builder.UseSetting("ConnectionStrings:SqlDatabase", "Server=localhost;Database=PortalJobSystem;Integrated Security=true;");
+
             builder.ConfigureTestServices(services =>
             {
                 services.AddScoped<IJobsService>(_ => mockJobsService);
@@ -277,6 +280,9 @@ public class HandlerWorkflowTests : IClassFixture<WebApplicationFactory<Program>
 
         var client = _factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("ConnectionStrings:Redis", "localhost:6379");
+            builder.UseSetting("ConnectionStrings:SqlDatabase", "Server=localhost;Database=PortalJobSystem;Integrated Security=true;");
+
             builder.ConfigureTestServices(services =>
             {
                 services.AddScoped<IJobsService>(_ => mockJobsService);

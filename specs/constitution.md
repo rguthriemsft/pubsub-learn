@@ -347,23 +347,28 @@ pubsub-learn/
 │   │   └── file-workers.spec.md
 │   └── portal/                     # Portal feature specifications
 │       └── spec.md
-├── .github/
-│   └── agents/                     # Agent definitions
+├── aspire/                         # .NET Aspire orchestration
+│   ├── AppHost/                    # Aspire AppHost project
+│   └── ServiceDefaults/            # Shared service defaults
 ├── backend/
-│   └── api/                        # ASP.NET Web API + FastEndpoints
-├── worker/                         # Event-triggered Functions
+│   ├── api/                        # ASP.NET Web API + FastEndpoints
+│   └── workers/                    # Event-triggered Azure Functions
+├── shared/                         # Shared libraries (JobsService)
 ├── portal/                         # React SPA
-├── infra/                          # Bicep templates
+├── infra/                          # Bicep templates and SQL scripts
+├── scripts/                        # Development and demo scripts
 ├── tests/
 │   ├── contract/                   # Contract validation tests
+│   ├── e2e/                        # End-to-end Playwright tests
 │   ├── integration/                # Integration tests
 │   └── unit/                       # Unit tests
-└── docs/                           # Documentation and guides
+├── docs/                           # Documentation and guides
+└── .squad/                         # Squad AI team configuration
 ```
 
 9.1. Specifications and source code MUST remain in separate directory
-trees. No specification file MAY reside inside `backend/`, `worker/`,
-`portal/`, or `infra/`.
+trees. No specification file MAY reside inside `backend/`, `shared/`,
+`portal/`, `infra/`, or `aspire/`.
 
 9.2. Each Bicep template in `infra/` MUST reference the infrastructure
 specification section that authorizes it.
@@ -402,7 +407,7 @@ Bicep templates SHOULD be validated using `az bicep build` and
 ### 10.5. Test Location
 
 All tests MUST reside in the `tests/` directory tree, organized by
-test type (`contract/`, `integration/`, `unit/`).
+test type (`contract/`, `e2e/`, `integration/`, `unit/`).
 
 ## 11. AI Collaboration Model
 
@@ -479,4 +484,15 @@ with this constitution.
 established in this constitution (SKUs, patterns, structure) MUST
 include a written justification in the relevant specification.
 
-**Version**: 1.3.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-10
+**Version**: 1.4.0 | **Ratified**: 2026-02-28 | **Last Amended**: 2026-03-13
+
+### Amendment Log — 1.4.0
+
+- **§9**: Updated directory tree to reflect actual repository structure.
+  Added `aspire/`, `shared/`, `scripts/`, `.squad/` directories. Moved
+  `worker/` to `backend/workers/`. Added `e2e/` to `tests/`.
+- **§9.1**: Updated exclusion list to include `shared/` and `aspire/`.
+- **§10.5**: Added `e2e/` as a recognized test directory type.
+- **Rationale**: Directory tree was outdated since the introduction of
+  Aspire orchestration, shared libraries, and E2E Playwright tests.
+  These are structural corrections, not policy changes.

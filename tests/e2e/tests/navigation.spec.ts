@@ -82,13 +82,28 @@ test.describe('Portal Navigation', () => {
   });
 
   test('should navigate to job history page', async ({ page }) => {
+    // Mock the jobs endpoint to return empty list (no backend in chromium project)
+    await page.route('**/api/jobs?*', route => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 100,
+        }),
+      });
+    });
+
     const sidebar = page.locator('nav').first();
     await sidebar.getByRole('button', { name: 'Job History' }).click();
 
-    // JobHistoryPage renders within <main>. Verify the heading inside main.
+    // JobHistoryPage renders within <main>. Verify the heading and empty state
     const main = page.getByRole('main');
     await expect(main.getByText('Job History').first()).toBeVisible();
-    await expect(main.getByText('No job history available yet.')).toBeVisible();
+    await expect(main.getByText('No jobs found.')).toBeVisible();
+    await expect(main.getByText('Submit file operations from the sidebar to see jobs tracked here.')).toBeVisible();
   });
 
   // -----------------------------------------------------------------------

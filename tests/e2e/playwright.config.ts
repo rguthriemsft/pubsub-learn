@@ -14,6 +14,18 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { browserName: 'chromium' },
+      grepInvert: /@real-backend/,
+    },
+    {
+      name: 'real-backend',
+      use: {
+        browserName: 'chromium',
+        baseURL: 'http://localhost:5173',
+        video: 'retain-on-failure',
+        trace: 'retain-on-failure',
+      },
+      grep: /@real-backend/,
+      timeout: 60_000,
     },
   ],
   webServer: {
