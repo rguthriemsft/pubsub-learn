@@ -73,3 +73,18 @@ Analyzed four classes of DI and code quality issues from demo prep:
   - `backend/api/Services/WebhookEventGridPublisher.cs` (new)
   - `backend/api/Program.cs` (modified DI registration logic)
 - **Build verification**: Successful compilation with no errors
+
+### 2026-03-13 — Integration Test Fixes for PR #12
+
+- **Problem 1 — HandlerWorkflowTests (22 tests failing)**: Tests use `WebApplicationFactory<Program>` which boots the real API. `Program.cs` calls `AddServiceDefaults()` and `AddJobsService(configuration)` which requires `ConnectionStrings:Redis` and `ConnectionStrings:SqlDatabase`. Tests mock the services but DI registration runs first and fails on missing config.
+- **Solution 1**: Use `builder.UseSetting("ConnectionStrings:Redis", "localhost:6379")` in `WithWebHostBuilder` to inject dummy config BEFORE host startup. `UseSetting()` runs early in the pipeline, before DI registration. `ConfigureAppConfiguration()` runs too late.
+- **Problem 2 — WorkerSqlPersistenceTests.CompletedJob_WritesSqlRecord_WithAllFields**: Expected `Completed`, actual `Failed`. The test creates a job with valid parameters but `TestEventBuilder.CreateValidJobCreatedEvent` hard-coded empty parameters. Workers read parameters from the event, not Redis, so handler validation failed.
+- **Solution 2**: Modified `TestEventBuilder.CreateValidJobCreatedEvent` to accept optional `parameters` argument and pass actual job parameters to the event builder. Updated two tests to pass parameters.
+- **WebApplicationFactory test setup order**: 1) `UseSetting()` (early config injection), 2) Host startup runs (Program.cs, DI registration), 3) `ConfigureTestServices()` (mock replacement after DI).
+- **Event-driven testing principle**: Test events must carry complete job data, mirroring production event publishers. Don't hard-code empty data "for convenience" — integration tests must exercise realistic scenarios.
+- **Key files modified**:
+  - `tests/integration/FileOperations/HandlerWorkflowTests.cs` (added UseSetting calls)
+  - `tests/integration/Workers/Builders/TestEventBuilder.cs` (added parameters argument)
+  - `tests/integration/Workers/WorkerSqlPersistenceTests.cs` (pass parameters to event builder)
+- **Test results**: All 22 HandlerWorkflow tests passing, all 3 SqlPersistence tests passing
+- **Decision document**: `.squad/decisions/inbox/lambert-integration-test-fix.md`

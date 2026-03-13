@@ -7,7 +7,9 @@ How to decide who handles what.
 | Work Type | Route To | Examples |
 |-----------|----------|----------|
 | Architecture & design | Ripley | System design, component decisions, decomposition, consensus |
-| Specs, plans & tasks | Ash | Feature specs, implementation plans, Spec Kit pipeline |
+| Speckit tool invocation | **Coordinator** | `speckit.specify`, `speckit.plan`, `speckit.tasks`, `speckit.analyze`, etc. — these are `skill` tool calls only the coordinator can make |
+| Spec review & refinement | Ash | Review speckit output, validate against constitution, refine specs |
+| Specs, plans & tasks (manual) | Ash | Feature specs, implementation plans, Spec Kit pipeline review |
 | API contracts & REST | Dallas | Endpoint review, HTTP semantics, FastEndpoints validation |
 | C#/.NET implementation | Lambert | Async patterns, DI, EF Core, .NET best practices, code writing |
 | Platform & local dev | Kane | .NET Aspire, Docker, Azurite, SQL init, local dev orchestration |

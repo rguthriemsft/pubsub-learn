@@ -27,6 +27,11 @@ Every feature follows this ordered pipeline:
 6. **implement** — Execute the tasks
 7. **review** — Parker (quality gate agent) reviews against the spec
 
+**⚠️ Routing rule:** All `speckit.*` tool invocations MUST go through the
+Squad Coordinator (who has the `skill` tool). Spawned agents cannot invoke
+speckit tools directly. See `.squad/skills/speckit-pipeline/SKILL.md` for
+the full invocation workflow.
+
 ### Spec Structure
 
 ```markdown

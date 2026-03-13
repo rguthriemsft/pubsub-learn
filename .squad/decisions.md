@@ -3385,3 +3385,115 @@ public class RedisFixture : IAsyncLifetime
 - Ash will ensure all future specs follow this pattern
 - Code reviews should catch implementation details creeping into specs
 - When in doubt, ask: "Does this define WHAT/WHY or HOW?" If HOW, it doesn't belong in the spec.
+
+---
+
+# Decision: CI Job Separation — Playwright Mocked vs Real Backend Tests
+
+**Date**: 2026-03-13  
+**Author**: Hicks (DevOps Engineer), Hudson (React Frontend Engineer)  
+**Status**: Implemented  
+
+## Context
+
+The `e2e-tests` CI job was running all Playwright projects without specifying which project. The `chromium` project (mocked APIs) and `real-backend` project (requires Aspire AppHost) were both attempting to run. Since the `e2e-tests` job only starts the Vite dev server (no backend), the real-backend tests failed with `ECONNREFUSED`.
+
+Additionally, the `chromium` project had tests that fetch API data on mount (like JobHistoryPage), which also failed without mocking.
+
+## Decision
+
+1. **e2e-tests CI job** now runs ONLY the `chromium` Playwright project with `--project=chromium` flag. These tests use mocked API responses and run fast with no backend dependencies.
+2. **e2e-real-backend CI job** (existing, separate) runs the `real-backend` project with Aspire AppHost providing actual backend services.
+3. **API mocking pattern**: E2E tests that need backend API responses use `page.route()` to mock endpoints directly in the test, mirroring real API response shapes.
+
+## Rationale
+
+- **Separation of concerns**: Mocked tests validate UI logic; real-backend tests validate integration.
+- **Build speed**: Mocked tests run in ~30s; real-backend tests with Aspire startup take minutes. Keep them separate.
+- **Reliability**: `e2e-tests` is fast feedback. `e2e-real-backend` is comprehensive but optional (`continue-on-error: true`).
+- **Clear job naming**: Job names now match their purpose (mocked vs real).
+
+## Impact
+
+- `.github/workflows/ci.yml` line 191: Changed to `npx playwright test --project=chromium`
+- All 26 chromium E2E tests pass
+- No more ECONNREFUSED errors in e2e-tests job
+- Spec gap noted: Integration Testing Spec §6.2 should explicitly document this separation
+
+## Files Modified
+
+- `.github/workflows/ci.yml` (Hicks)
+- `tests/e2e/tests/navigation.spec.ts` (Hudson) — Added `page.route()` mocking for job history API
+
+---
+
+# Decision: Integration Test Configuration Pattern for WebApplicationFactory
+
+**Date**: 2026-03-13  
+**Author**: Lambert (C# Expert)  
+**Status**: Implemented  
+
+## Context
+
+`HandlerWorkflowTests` (22 tests) were failing with `System.InvalidOperationException: Configuration key 'ConnectionStrings:Redis' is required.` Tests use `WebApplicationFactory<Program>` which boots the real API. The API's `Program.cs` calls `AddServiceDefaults()` and `AddJobsService()`, both of which require connection string configuration. Tests mocked `IJobsService` via `ConfigureTestServices`, but the real DI registration ran first, before the mock could be applied.
+
+## Decision
+
+Use `builder.UseSetting()` in `WithWebHostBuilder` to provide dummy configuration values **before** host startup. This allows required configuration keys to be satisfied during DI registration, while services are still replaced with mocks afterward.
+
+**Pattern**:
+```
+1. builder.UseSetting("ConnectionStrings:Redis", "localhost:6379")
+2. Host startup executes (Program.cs runs, DI services registered with dummy values)
+3. builder.ConfigureTestServices() replaces services with mocks
+```
+
+## Rationale
+
+- `UseSetting()` injects configuration early in the host builder setup (before service registration)
+- `ConfigureTestServices()` runs after DI registration, allowing service replacement
+- Attempting `ConfigureAppConfiguration()` is too late — it runs after service registration is complete
+- **Order matters**: Configuration → DI registration → Service replacement
+
+## Impact
+
+- All 22 HandlerWorkflowTests now pass
+- Pattern applied to `tests/integration/FileOperations/HandlerWorkflowTests.cs`
+- Recommended for all integration tests that use WebApplicationFactory with required config keys
+
+## Key Lesson
+
+When testing ASP.NET Core apps that validate required configuration keys, provide those keys early via `UseSetting()`, even if the services will be mocked. Don't skip configuration hoping mocks will prevent validation — the validation runs as part of DI registration.
+
+---
+
+# Decision: Event Grid Test Builders Must Carry Complete Job Payloads
+
+**Date**: 2026-03-13  
+**Author**: Lambert (C# Expert)  
+**Status**: Implemented  
+
+## Context
+
+`WorkerSqlPersistenceTests` had a test `CompletedJob_WritesSqlRecord_WithAllFields` that created a job with parameters but then created an Event Grid event via `TestEventBuilder.CreateValidJobCreatedEvent` with hard-coded empty parameters. The worker's `FileOperationFunction` extracts parameters from the **event payload**, not from Redis. When the handler validated parameters, it found them missing and returned failure, causing the job to transition to `Failed` state instead of `Completed`.
+
+## Decision
+
+1. Modified `TestEventBuilder.CreateValidJobCreatedEvent` to accept an optional `parameters` argument
+2. Test calls now pass the actual parameters that were used to create the job
+3. Test event builders now mirror real event publishing logic — complete job data must be in the event
+
+## Rationale
+
+- **Event-driven parity**: In production, the API publishes events with full job parameters. Tests must do the same.
+- **Integration test realism**: Don't hard-code empty data just for convenience. Events carry the data workers need.
+- **Validates the full contract**: If parameters are missing from events, the worker correctly fails. Tests must catch this.
+
+## Impact
+
+- All 3 tests in WorkerSqlPersistenceTests now pass
+- `TestEventBuilder.cs` updated with optional parameters support
+- Pattern enforced: Test events must match production event shapes
+
+---
+
