@@ -111,6 +111,26 @@ After running cross-artifact analysis, the following issues were fixed:
   (4 occurrences).
 - **C4 (MEDIUM)**: Added §2.12 clarifying malformed event coverage status.
 
+### 2.5 Second-Pass Analysis Fixes Applied (2026-03-13)
+
+After re-running speckit.analyze, the following issues were fixed:
+
+- **CRITICAL**: Constitution §9 directory tree was outdated (missing
+  `aspire/`, `shared/`, `scripts/`; `worker/` at wrong path). Amended
+  in constitution v1.4.0.
+- **CRITICAL**: Constitution §10.5 did not recognize `e2e/` as a test
+  directory type. Amended in constitution v1.4.0.
+- **HIGH**: Scorecard constitution compliance updated from 100% to ~90%
+  with note about pre-existing constitution discrepancies.
+- **MEDIUM**: §2.12 conditional language ("SHOULD be included") resolved
+  to firm in-scope requirement.
+- **MEDIUM**: §4.5 acceptance scenarios expanded with event delivery
+  timing criterion.
+- **MEDIUM**: Added §4.8 Event Schema Contract Tests to address gap §2.11
+  having no corresponding test category.
+- **MEDIUM**: §6.3 time targets marked as initial estimates pending
+  baseline measurement.
+
 ---
 
 ## 3. Gap Analysis Quality
@@ -166,7 +186,7 @@ mechanism (MSBuild link, copy task, etc.) per §2.3.
 
 | Category | Score | Notes |
 | -------- | ----- | ----- |
-| Constitution compliance | 100% | All referenced sections covered |
+| Constitution compliance | ~90% | §9 directory tree and §10.5 test dirs were outdated in constitution itself — amended in v1.4.0 |
 | Current state accuracy | 100% | All test counts verified |
 | Gap identification | 95% | 12 gaps identified (§2.1–§2.12), all traceable |
 | No implementation details | 100% | Zero code in spec |

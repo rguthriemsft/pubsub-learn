@@ -239,10 +239,10 @@ against actual emitted events.
 **Constitution §10.2** requires tests for "graceful handling of malformed
 or unknown event types." The `EventValidatorTests.cs` unit tests
 (12 tests) cover missing fields, wrong event types, and invalid data
-versions at the unit level. Whether integration-level coverage through
-a real trigger binding is needed depends on the Event Grid trigger
-approach selected for §2.5. If Workers are tested via direct HTTP
-invocation, malformed payload tests SHOULD be included.
+versions at the unit level. Integration-level coverage through a real
+trigger binding IS IN SCOPE: when Workers are tested via direct HTTP
+invocation (§4.1), malformed payload tests MUST be included to verify
+that the validation pipeline rejects bad input end-to-end.
 
 ---
 
@@ -379,6 +379,9 @@ Worker processing to status polling, using real containerized services.
   transitions to `Failed` state in both Redis and SQL.
 - Correlation ID supplied in the initial API request propagates through
   to the Worker Redis updates and SQL records.
+- Event delivery from API to Worker completes within a reasonable
+  time bound (exact threshold deferred to implementation; test MUST
+  fail on timeout rather than hang indefinitely).
 
 **Infrastructure**: Aspire.Hosting.Testing or equivalent multi-service
 orchestration per Constitution §7.6. Event delivery mechanism deferred to
@@ -418,6 +421,29 @@ set of smoke tests against a real running backend.
 **Infrastructure**: Existing Playwright config extended with a second
 project that targets a real API URL instead of mocked routes. Requires
 API and Redis running (via Aspire or manual Docker).
+
+### 4.8 Event Schema Contract Tests
+
+**Purpose**: Validate that event payloads produced by the API and Worker
+conform to the schemas defined in `specs/events/` (Constitution §10.1).
+This addresses gap §2.11 — the existing 85 contract tests validate HTTP
+endpoint contracts only and do not cover event payloads.
+
+**Acceptance scenarios**:
+
+- `JobCreated` event emitted by the API contains all required fields
+  (`id`, `eventType`, `subject`, `eventTime`, `dataVersion`) per
+  Constitution §4.7 and matches the schema in `specs/events/job-created.md`.
+- `JobStarted`, `JobCompleted`, and `JobFailed` events emitted by the
+  Worker contain all required fields and match their respective event
+  specifications.
+- Event `dataVersion` field matches the version declared in the event
+  specification.
+- Events with missing or extra required fields fail contract validation.
+
+**Infrastructure**: No containerized infrastructure required. Tests
+deserialize actual event objects produced by API and Worker code and
+validate them against the event specification schemas.
 
 ---
 
@@ -467,6 +493,11 @@ requirements. These SHOULD be required on `main` merges but optional on
 draft PRs.
 
 ### 6.3 Test Execution Time Targets
+
+> **Note**: These time targets are initial estimates. Actual baselines
+> MUST be established after first implementation and adjusted based on
+> measured performance in CI. Targets will be revisited once real data
+> is available.
 
 | Category | Target | Maximum |
 | -------- | ------ | ------- |
