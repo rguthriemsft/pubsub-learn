@@ -124,3 +124,22 @@ tests, and stops/removes them after tests complete. No manual Docker commands ne
 | Full-pipeline E2E | < 90s | 180s |
 | Playwright E2E (mocked) | < 60s | 120s |
 | **Total** | **< 5 min** | **8 min** |
+
+## Spec Gap Coverage
+
+Mapping of every gap from spec §2.1–§2.12 to the test files that close it.
+
+| Gap | Risk | Test File(s) | Project |
+|-----|------|-------------|---------|
+| §2.1 Worker-to-Redis Integration | HIGH | `WorkerRedisIntegrationTests.cs` | `tests/integration/Workers/` |
+| §2.2 SQL Persistence | HIGH | `WorkerSqlPersistenceTests.cs` | `tests/integration/Workers/` |
+| §2.3 SQL Fallback Read Path | HIGH | `SqlFallbackReadTests.cs`, `ApiSqlFallbackIntegrationTests.cs` | `tests/integration/SqlFallback/`, `tests/integration/Api/` |
+| §2.4 Full-Pipeline E2E | MEDIUM | `FullPipelineTests.cs` | `tests/integration/Pipeline/` |
+| §2.5 Event Grid Trigger Reception | MEDIUM | `FullPipelineTests.cs` (direct HTTP invocation of Worker pipeline) | `tests/integration/Pipeline/` |
+| §2.6 Worker Idempotency with Real State | MEDIUM | `WorkerIdempotencyIntegrationTests.cs` | `tests/integration/Workers/` |
+| §2.7 Worker Error Recovery Paths | MEDIUM | `WorkerErrorRecoveryTests.cs` | `tests/integration/Workers/` |
+| §2.8 Observability Validation | MEDIUM | `TelemetryValidationTests.cs` | `tests/integration/Observability/` |
+| §2.9 Health Check with Real Redis | LOW | `HealthCheckIntegrationTests.cs` | `tests/integration/Api/` |
+| §2.10 Playwright with Real Backend | LOW | Deferred — existing 26 Playwright tests cover UI behavior with mocked APIs | `tests/e2e/` (existing) |
+| §2.11 Event Schema Contract Tests | HIGH | `EventSchemaContractTests.cs` | `tests/contract/FileOperations/` |
+| §2.12 Malformed Event Handling | — | `WorkerMalformedEventTests.cs` | `tests/integration/Workers/` |
