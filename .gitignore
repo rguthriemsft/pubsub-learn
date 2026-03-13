@@ -1,6 +1,10 @@
-# Squad: entire runtime directory (charters, decisions, inboxes, logs)
-# Squad files are local-only — the CI guard blocks them from main anyway.
+# Squad & AI team: runtime directories are local-only.
+# The CI guard (squad-main-guard.yml) blocks these from main/preview/insider.
 .squad/
+.ai-team/
+.ai-team-templates/
+team-docs/
+docs/proposals/
 
 # .NET build output
 bin/
