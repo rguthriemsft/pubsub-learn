@@ -104,10 +104,10 @@ public sealed class WorkerSqlPersistenceTests : IClassFixture<SqlContainerFixtur
         var function = CreateWorkerPipeline(jobsService);
 
         var correlationId = Guid.NewGuid();
+        var parameters = new { sourcePath = "/a.txt", destinationPath = "/b.txt" };
 
-        var realJobId = await jobsService.CreateJobAsync(
-            "move", new { sourcePath = "/a.txt", destinationPath = "/b.txt" }, correlationId);
-        var evt = TestEventBuilder.CreateValidJobCreatedEvent(realJobId, "move", correlationId);
+        var realJobId = await jobsService.CreateJobAsync("move", parameters, correlationId);
+        var evt = TestEventBuilder.CreateValidJobCreatedEvent(realJobId, "move", correlationId, parameters);
         await function.RunAsync(evt, CancellationToken.None);
 
         var completedJob = await jobsService.GetJobAsync(realJobId);
@@ -186,9 +186,9 @@ public sealed class WorkerSqlPersistenceTests : IClassFixture<SqlContainerFixtur
         var function = CreateWorkerPipeline(jobsService);
 
         var correlationId = Guid.NewGuid();
-        var realJobId = await jobsService.CreateJobAsync(
-            "create", new { path = "/newfile.txt", content = "hello" }, correlationId);
-        var evt = TestEventBuilder.CreateValidJobCreatedEvent(realJobId, "create", correlationId);
+        var parameters = new { path = "/newfile.txt", content = "hello" };
+        var realJobId = await jobsService.CreateJobAsync("create", parameters, correlationId);
+        var evt = TestEventBuilder.CreateValidJobCreatedEvent(realJobId, "create", correlationId, parameters);
         await function.RunAsync(evt, CancellationToken.None);
 
         var completedJob = await jobsService.GetJobAsync(realJobId);

@@ -13,14 +13,14 @@ public static class TestEventBuilder
     private const string CurrentDataVersion = "1.0";
 
     public static EventGridEvent CreateValidJobCreatedEvent(
-        Guid jobId, string jobType, Guid correlationId)
+        Guid jobId, string jobType, Guid correlationId, object? parameters = null)
     {
         var data = new
         {
             jobId,
             jobType,
             correlationId,
-            parameters = new { }
+            parameters = parameters ?? new { }
         };
 
         return new EventGridEvent(
