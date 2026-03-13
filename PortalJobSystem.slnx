@@ -27,8 +27,23 @@
   <Folder Name="/tests/integration/FileOperations/">
     <Project Path="tests/integration/FileOperations/FileOperations.Integration.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/integration/Api/">
+    <Project Path="tests/integration/Api/PortalJobSystem.Api.IntegrationTests.csproj" />
+  </Folder>
   <Folder Name="/tests/integration/JobsService/">
     <Project Path="tests/integration/JobsService/PortalJobSystem.JobsService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/Observability/">
+    <Project Path="tests/integration/Observability/PortalJobSystem.Observability.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/Pipeline/">
+    <Project Path="tests/integration/Pipeline/PortalJobSystem.Pipeline.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/SqlFallback/">
+    <Project Path="tests/integration/SqlFallback/PortalJobSystem.SqlFallback.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/Workers/">
+    <Project Path="tests/integration/Workers/PortalJobSystem.Workers.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/unit/" />
   <Folder Name="/tests/unit/FileOperations/">
