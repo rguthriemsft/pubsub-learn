@@ -2,7 +2,7 @@
 
 **Status**: Approved
 **Created**: 2026-02-28
-**Last Updated**: 2026-03-11
+**Last Updated**: 2026-03-13
 **Governs**: All feature, event, and infrastructure specifications
 
 ---
@@ -42,8 +42,7 @@ event-first development using AI-assisted engineering workflows.
 |                    | API handlers to worker functions.                     |
 | Worker Functions   | Event-triggered Azure Functions that execute the      |
 |                    | actual file operation and update job status on        |
-|                    | completion. Durable Functions MAY be used for         |
-|                    | multi-step operations requiring orchestration.        |
+|                    | completion.                                           |
 | Status API         | HTTP endpoint that exposes current job status from    |
 |                    | Redis.                                                |
 | Redis Cache        | In-memory store for job state, optimized for fast     |
@@ -174,21 +173,27 @@ contracts.
 |                  |                                     | and Worker layers                 |
 | Messaging        | Azure Event Grid (Custom Topic)     | Native Azure event routing        |
 | Worker Functions | Azure Functions (EventGrid trigger) | Event-driven serverless compute   |
-| Orchestration    | Durable Functions (optional)        | Multi-step operations only        |
 | Status API       | ASP.NET Web API + FastEndpoints     | Fast reads, co-hosted with APIs   |
 | Transient State  | Azure Cache for Redis (Basic C0)    | Low-latency job status reads      |
 | Durable Storage  | Azure SQL Database (Serverless)     | Relational persistence, auto-pause|
 |                  | Local dev: SQL Server container      | Aspire-managed, parity with Azure |
 | Blob Storage     | Azure Storage Account (Standard LRS)| Function app storage and staging  |
 |                  |                                     | container for upload operations   |
+|                  | Local dev: Azurite emulator          | Aspire-managed, no Azure required |
 | Observability    | OpenTelemetry (OTLP)                | Traces, metrics, logs to Aspire   |
 |                  |                                     | Dashboard (local) / Azure Monitor |
 |                  |                                     | (production)                      |
 | Infrastructure   | Bicep                               | Declarative Azure IaC             |
 | Language         | C# / .NET 10                        | Long-term support runtime         |
 | Dev Tooling      | VS Code, GitHub Copilot             | AI-assisted development           |
-| Dev Orchestration| .NET Aspire                         | Local dev, service discovery,     |
+| Dev Orchestration| .NET Aspire AppHost                 | Local dev orchestration of 6      |
+|                  |                                     | services, service discovery,      |
 |                  |                                     | OpenTelemetry dashboard           |
+| Testing          | xUnit, Testcontainers, Vitest,      | Unit, integration, contract,      |
+|                  | Playwright                          | pipeline-e2e, and browser E2E     |
+| CI/CD            | GitHub Actions                      | Automated test pipeline with      |
+|                  |                                     | unit, integration, contract,      |
+|                  |                                     | pipeline-e2e, and Playwright jobs |
 | Methodology      | GitHub Spec Kit + Squad             | Spec-driven multi-agent workflow  |
 
 ## 6. Component Boundaries
@@ -249,11 +254,11 @@ Operation handlers MUST NOT execute the file operation directly.
   errors as failures — recording a structured error in SQL,
   transitioning Redis state to `Failed`, and publishing a
   `JobFailed` event.
-- Azure Functions with EventGrid trigger is the baseline. Durable
-  Functions MAY be used for multi-step operations that benefit from
-  orchestration (e.g., moving a folder containing many items). A feature
-  specification MUST document the justification when Durable
-  Functions are chosen.
+- Azure Functions with EventGrid trigger is the baseline.
+  Durable Functions were not used in the current implementation;
+  all file operations are single-step. A feature specification
+  MUST document the justification if Durable Functions are
+  introduced for multi-step operations in the future.
 
 ### 6.4. Status API (ASP.NET Web API — FastEndpoints)
 
@@ -377,6 +382,26 @@ Operation handlers MUST NOT execute the file operation directly.
   service capabilities at the selected SKU tiers.
 - These assumptions justify consumption-tier SKU selections.
 
+### 7.6. Health Checks
+
+- All API services expose health check endpoints via `AddServiceDefaults()`.
+- .NET Aspire uses health checks for service readiness during orchestration.
+- GitHub Actions CI uses health check endpoints to verify service availability
+  before running integration and E2E tests.
+
+### 7.7. Testing Infrastructure
+
+- **Unit tests**: xUnit for .NET, Vitest for React — run without external
+  dependencies.
+- **Contract tests**: Validate API request/response contracts against specs.
+- **Integration tests**: Testcontainers (Redis + SQL Server) provide
+  disposable infrastructure. Tests use unique key prefixes for isolation.
+- **Pipeline E2E tests**: Full job lifecycle (create → Event Grid → worker →
+  status) using Testcontainers and mocked Event Grid.
+- **Browser E2E tests**: Playwright tests against the running application
+  via Aspire orchestration.
+- **CI/CD**: GitHub Actions runs all test categories in parallel jobs.
+
 ## 8. Event Catalog
 
 The system produces and consumes the following events. Full schemas
@@ -446,7 +471,6 @@ amendment.
 - Horizontal scaling beyond consumption-plan defaults.
 - Concurrent file operation conflict detection (e.g., deleting
   a file while a move is in progress on the same path).
-- CI/CD pipeline configuration and deployment automation.
 - API-layer request deduplication (each valid request creates a
   new job; duplicate detection is the worker layer's responsibility).
 
@@ -456,6 +480,7 @@ amendment.
 | -------------------------------- | ----------------------------------- |
 | Engineering Constitution         | `specs/constitution.md`             |
 | Infrastructure Specification     | `specs/infra/spec.md`               |
+| Integration Testing Spec         | `specs/integration-testing/spec.md` |
 | Event: JobCreated                | `specs/events/job-created.md`       |
 | Event: JobStarted                | `specs/events/job-started.md`       |
 | Event: JobCompleted              | `specs/events/job-completed.md`     |
@@ -466,11 +491,3 @@ amendment.
 | Feature: File Operation Workers  | `specs/worker/file-workers.spec.md` |
 | Feature: Portal UI               | `specs/portal/spec.md`              |
 | Learning Plan                    | `docs/learning-plan.md`            |
-
-Documents not yet created: Infrastructure Specification
-(`specs/infra/spec.md`), Job Status API
-(`specs/api/job-status.spec.md`), Jobs Service
-(`specs/api/jobs-service.spec.md`), File Operation Workers
-(`specs/worker/file-workers.spec.md`), and Portal UI
-(`specs/portal/spec.md`). These MUST be authored before
-implementation of the referencing features.

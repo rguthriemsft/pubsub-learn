@@ -34,9 +34,9 @@ the same understanding of both the methodology and the system architecture.
 | 2 | [Custom Copilot Agents](#phase-2--custom-copilot-agents) | Build or select domain agents before feature work | ✅ Done |
 | 3 | [System Specification](#phase-3--system-specification) | Architecture, actors, data flow | ✅ Done |
 | 4 | [Event Specifications](#phase-4--event-specifications) | Integration contracts between layers | ✅ Done |
-| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → analyze → Squad implement → review | 🔄 In Progress |
-| 6 | [Infrastructure](#phase-6--infrastructure-specification-and-build) | Azure resource specs + Bicep generation | ⬚ Not Started |
-| 7 | [Brownfield Evolution](#phase-7--brownfield-evolution) | Extend APIs with REST operations in an existing codebase | ⬚ Not Started |
+| 5 | [Feature Specs + Implementation](#phase-5--feature-specifications-and-implementation) | Full pipeline per feature: specify → analyze → Squad implement → review | ✅ Done (8 features) |
+| 6 | [Infrastructure](#phase-6--infrastructure-specification-and-build) | Azure resource specs + Bicep generation | ✅ Done |
+| 7 | [Brownfield Evolution](#phase-7--brownfield-evolution) | Extend system with new features in existing codebase | 🔄 Partial |
 
 ---
 
@@ -121,15 +121,19 @@ Portal (polling)
 | Frontend    | React SPA + Fluent UI React v9        |
 | API         | ASP.NET Web API + FastEndpoints       |
 | Messaging   | Azure Event Grid (Custom Topic)       |
-| Worker      | Azure Functions (EventGrid / Durable) |
+| Worker      | Azure Functions (EventGrid trigger)   |
 | Cache       | Azure Cache for Redis (Basic C0)      |
 | Database    | Azure SQL Database (Serverless)       |
 |             | Local dev: SQL Server container (Aspire-managed) |
+| Storage     | Azure Storage Account (Standard LRS)  |
+|             | Local dev: Azurite (Aspire-managed)   |
 | Observability | OpenTelemetry → Aspire Dashboard (local) / Azure Monitor (prod) |
 | Infra       | Bicep                                 |
 | Language    | C# / .NET 10                          |
 | Dev Tooling | VS Code + GitHub Copilot              |
-| Orchestration | .NET Aspire (local dev + observability) |
+| Orchestration | .NET Aspire AppHost (6 services: Redis, SQL, Azurite, API, Workers, Portal) |
+| Testing     | xUnit, Testcontainers (Redis + SQL), Vitest, Playwright |
+| CI/CD       | GitHub Actions (unit, integration, contract, pipeline-e2e, Playwright) |
 | Methodology | GitHub Spec Kit + Squad                |
 
 ---
@@ -753,9 +757,12 @@ Complete each row end-to-end before starting the next:
 | - | ------ | --------- | ----- | -------- | ------- | ------- | --------- | ---- | ----- | --------- | ------ | ----- |
 | 1 | `features/file-operations-spec` | `specs/api/file-operations.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 2 | `features/file-operations-spec` | `specs/api/jobs-service.spec.md` | Shared | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
+| 3 | `003-job-status` | `specs/api/job-status.spec.md` | API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 4 | `004-file-workers` | `specs/worker/file-workers.spec.md` | Worker | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 5 | `005-portal-ui` | `specs/portal/spec.md` | Portal | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬚ |
+| 5 | `005-portal-ui` | `specs/portal/spec.md` | Portal | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 6 | `006-event-grid` | Event Grid integration | Infra | ✅ | — | — | — | — | — | ✅ | ✅ | ✅ |
+| 7 | `007-job-history` | Job History Page | Portal | ✅ | — | — | — | — | — | ✅ | ✅ | ✅ |
+| 8 | `008-integration-testing` | `specs/integration-testing/spec.md` | Testing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ### Workflow for Each Feature
 
@@ -859,14 +866,24 @@ Fix findings before proceeding to the next feature.
 - [x] Task list 3/5: `job-status`
 - [x] Task list 4/5: `file-workers` (54 tasks)
 - [x] Task list 5/5: `portal-ui`
-- [x] Implementation 1/5: `file-operations` — reviewed and merged (250 tests, PR #3)
-- [x] Implementation 2/5: `jobs-service` — reviewed and merged (250 tests, PR #3)
-- [x] Implementation 3/5: `job-status` — 11 contract tests, Parker reviewed
-- [x] Implementation 4/5: `file-workers` — 83 unit tests, Parker reviewed, merged (PR #4)
-- [x] Implementation 5/5: `portal-ui` — 25 Vitest tests, Parker reviewing
-- [ ] Clean cross-artifact analysis after all features merged
+- [x] Implementation 1/5: `file-operations` — reviewed and merged (PR #3)
+- [x] Implementation 2/5: `jobs-service` — reviewed and merged (PR #3)
+- [x] Implementation 3/5: `job-status` — 11 contract tests, Parker reviewed, merged
+- [x] Implementation 4/5: `file-workers` — 64 unit tests, Parker reviewed, merged (PR #4)
+- [x] Implementation 5/5: `portal-ui` — 27 Vitest tests, Parker reviewed, merged
+- [x] Implementation 6: Event Grid integration — real Event Grid for local dev, Azurite, webhook delivery, merged
+- [x] Implementation 7: Job History Page — time filters, clear-all, merged
+- [x] Implementation 8: Integration testing — Testcontainers (Redis + SQL), pipeline E2E, CI jobs, merged
+- [x] Bug bash — 22 of 24 bugs fixed across two rounds
+- [x] Security hardening pass
+- [x] Observability deep-dive (OpenTelemetry, correlation IDs)
+- [x] Playwright E2E tests — 27 tests across 6 spec files
+- [x] Demo prep — live demo script, smoke tests, port pinning, Redis TLS fix
+- [x] Clean cross-artifact analysis after all features merged
 - [x] Squad team formed and exercised for multi-agent implementation
 - [x] `.squad/decisions.md` populated with implementation choices
+
+**Final test counts:** 331+ .NET tests (unit + integration + contract + pipeline-e2e), 27 Vitest tests, 27 Playwright E2E tests — **385+ total tests**.
 
 ### What You Should Learn
 
@@ -979,8 +996,13 @@ infra/modules/
 
 ### Deliverables
 
-- [ ] `specs/infrastructure.md` — the authoritative resource definition
-- [ ] `infra/main.bicep` + modules — generated from the spec
+- [x] `specs/infra/spec.md` — infrastructure specification (Aspire-managed local dev topology)
+- [x] `infra/main.bicep` + modules — Bicep templates for Azure deployment
+- [x] .NET Aspire AppHost orchestrating 6 services (Redis, SQL Server, Azurite, API, Workers, Portal)
+- [x] VS Code F5 debug configuration
+- [x] VS Code devtunnel tasks for Event Grid webhook delivery
+- [x] GitHub Actions CI with unit, integration, contract, pipeline-e2e, and Playwright test jobs
+- [x] Pre-demo smoke test script
 
 ### What You Should Learn
 
@@ -1097,14 +1119,21 @@ not ad hoc:
 
 ### Deliverables
 
-- [ ] Updated `specs/system.md` with new operations
-- [ ] Updated `specs/constitution.md` with REST design rules (if needed)
-- [ ] New feature spec(s) for read/update operations
-- [ ] Checklists passing for all new/updated specs
-- [ ] Technical plans for new features
-- [ ] Implementation of new endpoints coexisting with existing
-- [ ] Clean `@speckit.analyze` across the entire spec suite
-- [ ] All existing acceptance scenarios still passing (no regressions)
+> **What actually happened**: The original Phase 7 scenario (adding REST
+> read operations) was deferred. Instead, brownfield evolution was
+> demonstrated through three features that extended the existing system:
+> Event Grid integration (Feature 6), Job History Page (Feature 7), and
+> Integration Testing (Feature 8). These required working within the
+> established codebase, updating existing specs, and resolving design
+> tensions — the core brownfield skills this phase was designed to teach.
+
+- [x] Extended system with Event Grid integration for real local dev event delivery
+- [x] Added Job History Page with time filters and clear-all to Portal SPA
+- [x] Built full integration test suite (US1-US9) with Testcontainers
+- [x] Updated specs and architecture docs to accommodate new capabilities
+- [ ] REST read operations (list, get properties, update) — deferred
+- [ ] Updated `specs/constitution.md` with REST design rules — deferred
+- [x] All existing acceptance scenarios still passing (no regressions)
 
 ### What You Should Learn
 
@@ -1180,11 +1209,10 @@ The project is successful when:
 * Custom agents provide meaningful review feedback on generated code
 
 **Application Completeness**
-* All five feature specs have passing checklists
-* Each feature is implemented, reviewed, and merged
-* Infrastructure is defined in spec and deployed via Bicep
-* The brownfield evolution demonstrates spec-driven change in an
-  existing codebase
+* All eight features are implemented, reviewed, and merged (119 commits, 12 PRs)
+* Infrastructure is orchestrated via .NET Aspire (local) with Bicep templates (Azure)
+* Brownfield evolution demonstrated through Features 6–8 (existing codebase extensions)
+* 385+ tests across all layers (331+ .NET, 27 Vitest, 27 Playwright)
 
 **Process Quality**
 * Every line of code traces to a spec requirement
