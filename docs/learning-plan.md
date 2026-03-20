@@ -17,7 +17,31 @@ let you track your position at a glance. If you are onboarding a team,
 each team member can work through this plan independently and arrive at
 the same understanding of both the methodology and the system architecture.
 
----
+### Pre-Reads
+[Github repo (requires your non corp github account just to get access)](https://github.com/rguthriemsft/pubsub-learn)
+If you want to pre-install the pre-reqs they are:
+
+- [Vscode](https://code.visualstudio.com/download)
+- [Copilot cli](https://github.com/github/copilot-cli)
+- [Specify - must be installed in .github folder in repo root](https://github.com/github/spec-kit)
+- Squad 
+  - [docs](https://github.com/bradygaster/squad) 
+  - [repo](https://bradygaster.github.io/squad/) 
+
+### Youtube videos 
+
+- https://www.youtube.com/watch?v=7tjmA_0pl2c - spec kit
+- Spec kit playlist 
+    - https://www.youtube.com/@DenDev/videos
+- Squad 
+    - https://www.youtube.com/live/nHZC-tl_ado?si=5IQhVUnc2H9R7fQA
+
+### Installation
+
+- Install speckit - https://github.com/github/spec-kit
+- Install copilot - https://github.com/github/copilot-cli
+- Install squad - https://bradygaster.github.io/squad/
+- Install docker - https://docs.docker.com/engine/install/
 
 ## Table of Contents
 
@@ -65,6 +89,8 @@ Every phase teaches a Spec Kit concept *and* produces a real artifact toward the
 ---
 
 # 2. Target Architecture
+
+[System archiecture](../specs/system.md)
 
 ## Event-Driven Model
 
